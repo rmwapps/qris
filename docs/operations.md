@@ -33,8 +33,9 @@ Vercel auto-detects Vite, the `api/` directory, and root Routing Middleware:
    `daily-checkin-auth` meta (not the placeholder) with `Cache-Control: no-store`; call `/api/qris`
    with a valid header and verify `200`, expected theme color, and QR image; open the SPA through
    the handshake in a browser and check both schemes plus ~390px width with no console errors.
-   Opening `/` without a header (or with a `401` from `/api/qris`) serves the "Belum terdaftar"
-   state with the **Daftar QRIS** link in a new tab; opening the QR image and going back (or
+   Opening `/` without a header (or with a `401` / upstream lookup `502` from `/api/qris`) serves
+   the "Belum terdaftar" state with the **Daftar QRIS** link in a new tab; opening the QR image and
+   going back (or
    reloading) renders the cached payload from tab `sessionStorage` without re-calling the API.
    Hold or tap the heading five times to reveal developer metadata.
 

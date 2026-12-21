@@ -197,8 +197,8 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
   tab-scoped `sessionStorage` (`qris-payload`) so back/reload without meta auth still renders, and
   calls same-origin `/api/qris` when auth is present; never store the ENC header/token or put auth
   in URLs or persistent storage. Normal UI presents the user's QRIS and shows no ENC, lookup, or
-  developer metadata; auth failures (missing/placeholder header or `401`) show a "Belum terdaftar"
-  state with a **Daftar QRIS** button opening
+  developer metadata; auth failures (missing/placeholder header, `401`, or upstream lookup `502`)
+  show a "Belum terdaftar" state with a **Daftar QRIS** button opening
   `https://portalmitra.akunqu.com/api/qris-pendaftaran/c9411d6beac6b676955c6e92f25405840afe/?newbrowser=ok`
   in a new tab. Other error copy stays plain; the hidden developer panel (meta state,
   scheme/length, page path, API status/reason, theme color, auth date) unlocks by holding the

@@ -275,7 +275,7 @@
           `status api: ${response.status}`,
           `alasan api: ${reason}`,
         ];
-        if (response.status === 401) {
+        if (response.status === 401 || response.status === 502) {
           failure = fail(
             "Belum terdaftar",
             "Akun ini belum terdaftar untuk QRIS. Daftar terlebih dahulu, lalu buka kembali halaman ini untuk menampilkan QRIS Anda.",

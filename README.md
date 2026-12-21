@@ -49,10 +49,10 @@ inspect why.
 
 ## Registration
 
-Missing authorization or a `401` from `/api/qris` is treated as an unregistered account. The screen
-shows "Belum terdaftar" with a **Daftar QRIS** button that opens
+Missing authorization, a `401`, or an upstream lookup `502` from `/api/qris` is treated as an
+unregistered account. The screen shows "Belum terdaftar" with a **Daftar QRIS** button that opens
 `https://portalmitra.akunqu.com/api/qris-pendaftaran/c9411d6beac6b676955c6e92f25405840afe/?newbrowser=ok`
-in a new tab. The actual auth failure reason stays in the hidden developer metadata panel.
+in a new tab. The actual failure reason stays in the hidden developer metadata panel.
 
 `vercel.json` includes `dist/index.html` in the `api/entry` function bundle so the handshake can
 read the built shell at runtime.

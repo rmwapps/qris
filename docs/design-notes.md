@@ -119,8 +119,9 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
   **Trap:** cache only the validated, whitelisted payload in tab-scoped `sessionStorage`; never
   store the ENC header, token, or persistent `localStorage`, and only use the cache when auth is
   absent (not to hide API errors).
-- **Auth failures are treated as "Belum terdaftar".** Missing/placeholder authorization and
-   `/api/qris` `401` responses show a registration state whose **Daftar QRIS** button opens
+- **Auth and lookup failures are treated as "Belum terdaftar".** Missing/placeholder
+   authorization, `/api/qris` `401`, and upstream lookup `502` responses show a registration state
+   whose **Daftar QRIS** button opens
    `https://portalmitra.akunqu.com/api/qris-pendaftaran/c9411d6beac6b676955c6e92f25405840afe/?newbrowser=ok`
    in a new tab. **Why:** an unauthenticated visitor is a registration lead, not an error to
    debug. **Trap:** keep the real reason (`key_mismatch`, `stale_authorization`, etc.) in hidden
