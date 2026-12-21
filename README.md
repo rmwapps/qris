@@ -27,24 +27,24 @@ navigation can attach that header on its own.
 The normal screen only presents the user's QRIS. Developer metadata is hidden behind a gesture:
 hold the QRIS wordmark for 700ms, or tap it five times quickly. It shows:
 
-- meta tag state: `missing`, `empty`, `placeholder (handshake did not run)`, or `present` with the
-  scheme and header length (never the raw header or payload);
-- page path;
-- `/api/qris` HTTP status and a safe `reason` code such as `malformed_header`, `key_mismatch`,
-  `decrypt_failed`, `invalid_payload`, `stale_authorization`, `missing_upstream_credentials`,
-  `encryption_keys_missing`, `encryption_keys_invalid`, `brand_secret_invalid`, or
-  `upstream_failed`;
-- theme color and auth date on success.
+- tag meta state: `tidak ada`, `kosong`, `placeholder (handshake belum berjalan)`, or `ada` with
+  the scheme and header length (never the raw header or payload);
+- `jalur halaman`;
+- `/api/qris` status (`status api`) and a safe `alasan api` code such as `malformed_header`,
+  `key_mismatch`, `decrypt_failed`, `invalid_payload`, `stale_authorization`,
+  `missing_upstream_credentials`, `encryption_keys_missing`, `encryption_keys_invalid`,
+  `brand_secret_invalid`, or `upstream_failed`;
+- `warna tema` and `tanggal auth` on success.
 
 When `/` is opened without the handshake (for example `npm run dev`, `npm run preview`, or a plain
 browser visit), `/api/entry` serves the shell with the placeholder still in place. The screen shows
-the plain "Not registered yet" state; unlock developer metadata with the wordmark gesture to
+the plain "Belum terdaftar" state; unlock developer metadata with the wordmark gesture to
 inspect why.
 
 ## Registration
 
 Missing authorization or a `401` from `/api/qris` is treated as an unregistered account. The screen
-shows "Not registered yet" with a **Register for QRIS** button that opens
+shows "Belum terdaftar" with a **Daftar QRIS** button that opens
 `https://portalmitra.akunqu.com/api/qris-pendaftaran/c9411d6beac6b676955c6e92f25405840afe/?newbrowser=ok`
 in a new tab. The actual auth failure reason stays in the hidden developer metadata panel.
 

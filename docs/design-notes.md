@@ -90,8 +90,8 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
   `/api/qris`. This mirrors `E:\Rizki\daily_checkin`'s `initialize_auth` handshake, adapted to
   Vercel because static files take precedence over `vercel.json` rewrites. **Why:** browser
   navigation cannot attach a custom `Authorization` header to a static page. **Trap:** missing
-  middleware or `includeFiles` leaves the shell without auth and shows the plain "Open from the
-  app" state; never put the header in URLs, never show/log raw headers or tokens (the hidden
+  middleware or `includeFiles` leaves the shell without auth and shows the plain "Belum terdaftar"
+  state; never put the header in URLs, never show/log raw headers or tokens (the hidden
   developer panel shows only meta state, scheme/length, page path, API status/reason, theme color,
   and auth date), and do not add wildcard CORS.
  - **Developer metadata is hidden behind a wordmark gesture.** Normal UI presents the user's QRIS
@@ -99,8 +99,8 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
    toggle a metadata panel. **Why:** the screen is for presenting a payment QR to a customer, not
    for debugging the handshake. **Trap:** error copy stays plain; never expose raw headers, tokens,
    or server secrets in the panel.
-- **Auth failures are treated as "Not registered yet".** Missing/placeholder authorization and
-   `/api/qris` `401` responses show a registration state whose **Register for QRIS** button opens
+- **Auth failures are treated as "Belum terdaftar".** Missing/placeholder authorization and
+   `/api/qris` `401` responses show a registration state whose **Daftar QRIS** button opens
    `https://portalmitra.akunqu.com/api/qris-pendaftaran/c9411d6beac6b676955c6e92f25405840afe/?newbrowser=ok`
    in a new tab. **Why:** an unauthenticated visitor is a registration lead, not an error to
    debug. **Trap:** keep the real reason (`key_mismatch`, `stale_authorization`, etc.) in hidden

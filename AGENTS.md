@@ -192,7 +192,7 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
   `src/App.svelte` treats missing/placeholder as absent, reads the meta and calls same-origin
   `/api/qris`; never put auth in URLs. Normal UI presents the user's QRIS and shows no ENC,
   lookup, or developer metadata; auth failures (missing/placeholder header or `401`) show a
-  "Not registered yet" state with a **Register for QRIS** button opening
+  "Belum terdaftar" state with a **Daftar QRIS** button opening
   `https://portalmitra.akunqu.com/api/qris-pendaftaran/c9411d6beac6b676955c6e92f25405840afe/?newbrowser=ok`
   in a new tab. Other error copy stays plain; the hidden developer panel (meta state,
   scheme/length, page path, API status/reason, theme color, auth date) unlocks by holding the

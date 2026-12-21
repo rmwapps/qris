@@ -44,7 +44,7 @@
   const imageAlt = $derived(
     data
       ? `QRIS ${data.result.merchant} untuk ${data.result.nama}`
-      : "QRIS code",
+      : "Kode QRIS",
   );
 
   function inkForAccent(hex: string | null): "paper" | "ink" {
@@ -122,23 +122,34 @@
       'meta[name="daily-checkin-auth"]',
     );
     if (!meta) {
-      return { authorization: "", debug: "meta tag: missing" };
+      return { authorization: "", debug: "tag meta: tidak ada" };
     }
     const raw = meta.content.trim();
     if (!raw) {
-      return { authorization: "", debug: "meta tag: empty" };
+      return { authorization: "", debug: "tag meta: kosong" };
     }
     if (raw === AUTH_PLACEHOLDER) {
       return {
         authorization: "",
-        debug: "meta tag: placeholder (handshake did not run)",
+        debug: "tag meta: placeholder (handshake belum berjalan)",
       };
     }
-    const scheme = raw.startsWith("ENC ") ? "ENC scheme" : "unexpected scheme";
+    const scheme = raw.startsWith("ENC ") ? "skema ENC" : "skema tidak dikenal";
     return {
       authorization: raw,
-      debug: `meta tag: present (${scheme}, ${raw.length} chars)`,
+      debug: `tag meta: ada (${scheme}, ${raw.length} karakter)`,
     };
+  }
+
+  function statusLabel(status: string): string {
+    switch (status.toLowerCase()) {
+      case "active":
+        return "Aktif";
+      case "inactive":
+        return "Nonaktif";
+      default:
+        return status;
+    }
   }
 
   function fail(
@@ -185,13 +196,13 @@
     const authorization = inspected.authorization;
     const baseDebug = [
       inspected.debug,
-      `page path: ${window.location.pathname}`,
+      `jalur halaman: ${window.location.pathname}`,
     ];
     debugLines = baseDebug;
     if (!authorization) {
       failure = fail(
-        "Not registered yet",
-        "This account is not registered for QRIS yet. Register first, then reopen this page to present your QRIS.",
+        "Belum terdaftar",
+        "Akun ini belum terdaftar untuk QRIS. Daftar terlebih dahulu, lalu buka kembali halaman ini untuk menampilkan QRIS Anda.",
         "register",
       );
       phase = "error";
@@ -228,25 +239,25 @@
         }
         debugLines = [
           ...baseDebug,
-          `api status: ${response.status}`,
-          `api reason: ${reason}`,
+          `status api: ${response.status}`,
+          `alasan api: ${reason}`,
         ];
         if (response.status === 401) {
           failure = fail(
-            "Not registered yet",
-            "This account is not registered for QRIS yet. Register first, then reopen this page to present your QRIS.",
+            "Belum terdaftar",
+            "Akun ini belum terdaftar untuk QRIS. Daftar terlebih dahulu, lalu buka kembali halaman ini untuk menampilkan QRIS Anda.",
             "register",
           );
         } else if (response.status === 500) {
           failure = fail(
-            "QRIS unavailable",
-            "This QRIS cannot be displayed right now. Try again later.",
+            "QRIS tidak tersedia",
+            "QRIS ini tidak dapat ditampilkan saat ini. Coba lagi nanti.",
             null,
           );
         } else {
           failure = fail(
-            "QRIS unavailable",
-            "This QRIS could not be refreshed. Try again in a moment.",
+            "QRIS tidak tersedia",
+            "QRIS ini tidak dapat dimuat ulang. Coba lagi sebentar lagi.",
             "retry",
           );
         }
@@ -259,12 +270,12 @@
       if (!isQrisView(payload)) {
         debugLines = [
           ...baseDebug,
-          "api status: 200",
-          "response shape: invalid",
+          "status api: 200",
+          "bentuk respons: tidak valid",
         ];
         failure = fail(
-          "QRIS unavailable",
-          "This QRIS could not be displayed. Try again in a moment.",
+          "QRIS tidak tersedia",
+          "QRIS ini tidak dapat ditampilkan. Coba lagi sebentar lagi.",
           "retry",
         );
         phase = "error";
@@ -275,16 +286,16 @@
       phase = "ready";
       debugLines = [
         ...baseDebug,
-        "api status: 200",
-        `theme color: ${payload.theme.color}`,
-        `auth date: ${payload.date} WIB`,
+        "status api: 200",
+        `warna tema: ${payload.theme.color}`,
+        `tanggal auth: ${payload.date} WIB`,
       ];
     } catch {
       if (current.signal.aborted) return;
-      debugLines = [...baseDebug, "api status: network error"];
+      debugLines = [...baseDebug, "status api: gangguan jaringan"];
       failure = fail(
-        "Connection problem",
-        "Check your connection and try again.",
+        "Masalah koneksi",
+        "Periksa koneksi Anda dan coba lagi.",
         "retry",
       );
       phase = "error";
@@ -320,13 +331,13 @@
   <div class="app-frame">
     <header class="app-header">
       <span class="wordmark">QRIS</span>
-      <span class="header-note">Present to pay</span>
+      <span class="header-note">Tunjukkan untuk membayar</span>
     </header>
 
     <main class="app-main">
       {#if phase === "loading"}
         <section class="note-sheet" aria-busy="true" aria-live="polite">
-          <h1 class="note-title">Preparing your QRIS</h1>
+          <h1 class="note-title">Menyiapkan QRIS Anda</h1>
           <div class="loading-body" aria-hidden="true">
             <div class="loading-image"></div>
             <div class="loading-line"></div>
@@ -341,10 +352,10 @@
             <div class="note-actions">
               <Button
                 onclick={load}
-                pendingAnnouncement="Preparing your QRIS"
+                pendingAnnouncement="Menyiapkan QRIS Anda"
                 class="dose-button"
               >
-                Try again
+                Coba lagi
               </Button>
             </div>
           {:else if failure.action === "register"}
@@ -356,9 +367,9 @@
                     href={REGISTER_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label="Register for QRIS (opens in a new tab)"
+                    aria-label="Daftar QRIS (membuka tab baru)"
                   >
-                    Register for QRIS
+                    Daftar QRIS
                   </a>
                 {/snippet}
               </Button>
@@ -372,7 +383,7 @@
               <h1 id="merchant-name" class="merchant-name">
                 {data.result.merchant}
               </h1>
-              <span class="status-stamp">{data.result.status}</span>
+              <span class="status-stamp">{statusLabel(data.result.status)}</span>
             </div>
             <p class="owner-name">{data.result.nama}</p>
           </div>
@@ -386,7 +397,7 @@
                 decoding="async"
                 fetchpriority="high"
               />
-              <div class="qr-stub">Scan to pay</div>
+              <div class="qr-stub">Scan untuk bayar</div>
             </div>
           </div>
 
@@ -396,7 +407,7 @@
               <dd>{data.result.nmid}</dd>
             </div>
             <div class="detail-row">
-              <dt>Reseller code</dt>
+              <dt>Kode reseller</dt>
               <dd>{data.reseller_code}</dd>
             </div>
           </dl>
@@ -405,7 +416,7 @@
             <Button class="dose-button">
               {#snippet render({ props })}
                 <a {...props} href={qrUrl} target="_blank" rel="noreferrer">
-                  Open QRIS image
+                  Buka gambar QRIS
                 </a>
               {/snippet}
             </Button>
@@ -415,14 +426,14 @@
     </main>
 
     {#if devMetaOpen}
-      <aside class="developer-meta" aria-label="Developer metadata">
+      <aside class="developer-meta" aria-label="Metadata pengembang">
         <div class="developer-meta-head">
-          <h2 class="developer-meta-title">Developer metadata</h2>
+          <h2 class="developer-meta-title">Metadata pengembang</h2>
           <span class="developer-meta-hint">
-            Hold the wordmark or tap it five times to hide
+            Tahan tulisan QRIS atau ketuk lima kali untuk menyembunyikan
           </span>
         </div>
-        <pre>{debugLines.length > 0 ? debugLines.join("\n") : "No developer metadata yet."}</pre>
+        <pre>{debugLines.length > 0 ? debugLines.join("\n") : "Belum ada metadata pengembang."}</pre>
       </aside>
     {/if}
   </div>
