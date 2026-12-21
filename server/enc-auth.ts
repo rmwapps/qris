@@ -14,6 +14,7 @@ const AES_KEY_BYTES = 32;
 const MAX_AUTH_AGE_SECONDS = 300;
 const AUTH_LOCAL_OFFSET = "+07:00";
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
+const KEY_VAR_PREFIX = "ENC_DECRYPTION_KEY_";
 
 export class ConfigError extends Error {
   readonly code: string;
@@ -86,22 +87,38 @@ function decodeBase64(value: string, strict: boolean): Buffer {
 }
 
 export function parseConfiguredSecrets(
-  raw: string | undefined,
+  env: Record<string, string | undefined>,
 ): ConfiguredSecret[] {
-  if (!raw || !raw.trim()) {
+  const entries: { index: number; name: string; raw: string | undefined }[] = [];
+  for (const name of Object.keys(env)) {
+    if (!name.startsWith(KEY_VAR_PREFIX)) continue;
+    const suffix = name.slice(KEY_VAR_PREFIX.length);
+    if (!/^[1-9]\d*$/.test(suffix)) {
+      throw new ConfigError(`invalid ${name}`, "encryption_keys_invalid");
+    }
+    entries.push({ index: Number(suffix), name, raw: env[name] });
+  }
+  entries.sort((a, b) => a.index - b.index);
+  if (entries.length === 0) {
     throw new ConfigError(
-      "ENC_DECRYPTION_KEYS is not set",
+      "ENC_DECRYPTION_KEY_1 is not set",
       "encryption_keys_missing",
     );
   }
 
   const secrets: ConfiguredSecret[] = [];
-  for (const entry of raw.split(",")) {
-    const trimmed = entry.trim();
-    const match = /^([0-9a-fA-F]{6})([A-Za-z0-9+/]+={0,2})$/.exec(trimmed);
+  for (const entry of entries) {
+    const raw = entry.raw?.trim();
+    if (!raw || raw.includes(",")) {
+      throw new ConfigError(
+        `invalid ${entry.name} entry`,
+        "encryption_keys_invalid",
+      );
+    }
+    const match = /^([0-9a-fA-F]{6})([A-Za-z0-9+/]+={0,2})$/.exec(raw);
     if (!match) {
       throw new ConfigError(
-        "invalid ENC_DECRYPTION_KEYS entry",
+        `invalid ${entry.name} entry`,
         "encryption_keys_invalid",
       );
     }
@@ -111,7 +128,7 @@ export function parseConfiguredSecrets(
       blob = decodeBase64(match[2], true);
     } catch {
       throw new ConfigError(
-        "invalid ENC_DECRYPTION_KEYS entry",
+        `invalid ${entry.name} entry`,
         "encryption_keys_invalid",
       );
     }

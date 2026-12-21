@@ -133,7 +133,7 @@ export default {
           "missing_upstream_credentials",
         );
       }
-      secrets = parseConfiguredSecrets(process.env.ENC_DECRYPTION_KEYS);
+      secrets = parseConfiguredSecrets(process.env);
     } catch (error) {
       return jsonResponse(500, {
         error: "server is not configured",

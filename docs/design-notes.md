@@ -80,8 +80,9 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
   label large and dominant without forcing a square aspect ratio, and keep the tray, label, and
   image radii concentric via `--qr-label-radius` / `--qr-image-radius` (each subtracts the inner
   padding), otherwise corners do not line up.
-- **Theme color comes from the matched decryption key.** `ENC_DECRYPTION_KEYS` entries are
-   `<6-hex><base64 brand secret>`; the first HMAC match supplies `theme.color`, which the SPA sets
+- **Theme color comes from the matched decryption key.** Numbered `ENC_DECRYPTION_KEY_<n>` vars
+   each hold one `<6-hex><base64 brand secret>`; keys are sorted numerically and the first HMAC
+   match supplies `theme.color`, which the SPA sets
    as inline `--key-accent` on `.qr-themed`; derived `--accent`, `--accent-deep`, and
    `--accent-ink` are declared on that same element, and `App.svelte` sets `data-accent-ink` to
    pick readable ink for the accent. **Why:** one deployment serves multiple brands/resellers and

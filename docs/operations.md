@@ -10,8 +10,9 @@ Vite SPA in `src/` (production artifact `dist/`, gitignored, rebuildable) plus N
 Functions at `api/entry.ts` (handshake HTML injection) and `api/qris.ts` (ENC decrypt + QRIS
 fetch), with `middleware.ts` rewriting `/` to `/api/entry` before static files. ENC crypto lives
 in `server/enc-auth.ts`; entry escaping in `server/entry.ts`. No database, server process, or
-runtime state. Vercel secrets are `X_API_EMAIL`, `X_API_KEY`, `ENC_DECRYPTION_KEYS`, and optional
-`X_MERCHANT_ID`; the upstream `X-Merchant-ID` is `X_MERCHANT_ID` when non-blank, otherwise the
+runtime state. Vercel secrets are `X_API_EMAIL`, `X_API_KEY`, numbered
+`ENC_DECRYPTION_KEY_<n>` vars (one key per var), and optional `X_MERCHANT_ID`; the upstream
+`X-Merchant-ID` is `X_MERCHANT_ID` when non-blank, otherwise the
 decrypted `payload.idmember`. Agent-loop state lives in `memory/` (committed JSON, empty until
 configured) and `.agents/live/` (untracked).
 
@@ -20,8 +21,10 @@ configured) and `.agents/live/` (untracked).
 Vercel auto-detects Vite, the `api/` directory, and root Routing Middleware:
 
 1. Run `bash scripts/check_gate.sh` on the exact commit being deployed.
-2. In Vercel, set `X_API_EMAIL`, `X_API_KEY`, `ENC_DECRYPTION_KEYS`, and optionally `X_MERCHANT_ID`
-   as Secrets for the target environment. Do not set `VITE_*` or expose them to the client.
+2. In Vercel, set `X_API_EMAIL`, `X_API_KEY`, one `ENC_DECRYPTION_KEY_<n>` per key (numbered from
+   `_1`, each `<6-hex-color><strict-base64-secret>` with no commas), and optionally
+   `X_MERCHANT_ID` as Secrets for the target environment. Do not set `VITE_*` or expose them to
+   the client.
 3. Deploy the commit (Git integration or `vercel deploy` after `vercel link`). Vercel builds with
    `npm run build`, serves `dist/`, deploys `api/entry.ts` as `/api/entry` and `api/qris.ts` as
    `/api/qris`, and runs `middleware.ts` on `/`. `vercel.json` includes `dist/index.html` in the

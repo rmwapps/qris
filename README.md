@@ -65,11 +65,12 @@ Set these in **Project Settings → Environment Variables** as Secrets (not `VIT
 | --- | --- |
 | `X_API_EMAIL` | Upstream `X-API-Email` header |
 | `X_API_KEY` | Upstream `X-API-Key` header |
-| `ENC_DECRYPTION_KEYS` | Comma list of `<6-hex-color><strict-base64-brand-secret>` entries, e.g. `036d99<base64>,272d3e<base64>` |
+| `ENC_DECRYPTION_KEY_<n>` | One key per numbered var (`_1`, `_2`, ...), each `<6-hex-color><strict-base64-brand-secret>` with no commas, e.g. `ENC_DECRYPTION_KEY_1=036d99<base64>` |
 | `X_MERCHANT_ID` | Optional fixed upstream `X-Merchant-ID`; when non-blank it overrides the decrypted `payload.idmember` |
 
-The first entry whose HMAC-SHA3-512 matches supplies the theme color. Without `X_MERCHANT_ID` (or
-when it is blank), the function sends the decrypted `payload.idmember` as the upstream
+Numbered keys are read in numeric order; the first whose HMAC-SHA3-512 matches supplies the theme
+color. Without `X_MERCHANT_ID` (or when it is blank), the function sends the decrypted
+`payload.idmember` as the upstream
 `X-Merchant-ID`; `reseller_code` in the response is always the decrypted `idmember`. Never commit
 `.env`.
 

@@ -185,10 +185,10 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
   enforce the 300-second Asia/Jakarta (WIB, UTC+7) timestamp window, never log or return the
   header, secrets, decrypted token, or raw upstream body. Send `X_MERCHANT_ID` when non-blank as
   upstream `X-Merchant-ID`,
-  otherwise the decrypted `payload.idmember`; `X_API_EMAIL`, `X_API_KEY`, `ENC_DECRYPTION_KEYS`,
-  and optional `X_MERCHANT_ID` are server-only Vercel secrets
-  (`ENC_DECRYPTION_KEYS` is comma-separated `<6-hex-color><strict-base64-secret>`; first HMAC
-  match wins). Responses are `Cache-Control: no-store`; expose only whitelisted result fields,
+  otherwise the decrypted `payload.idmember`; `X_API_EMAIL`, `X_API_KEY`,
+  numbered `ENC_DECRYPTION_KEY_<n>` vars (one `<6-hex-color><strict-base64-secret>` per var, no
+  commas; lowest-numbered HMAC match wins), and optional `X_MERCHANT_ID` are server-only Vercel
+  secrets. Responses are `Cache-Control: no-store`; expose only whitelisted result fields,
   reseller code, date, and theme color.
 - **SPA auth + UI.** Parent navigation to `/` carries `Authorization: ENC ...`; `middleware.ts`
   rewrites root to `api/entry.ts`, which escapes/injects it into the

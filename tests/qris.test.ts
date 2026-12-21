@@ -23,7 +23,7 @@ let publicKeyPem = "";
 let privateKeyPem = "";
 let secretBlobA = "";
 let secretBlobB = "";
-let configuredSecrets = "";
+let configuredEnv: Record<string, string> = {};
 
 function makeSecretBlob(rawKey: Buffer, pem: string): string {
   const iv = randomBytes(16);
@@ -102,7 +102,8 @@ const sampleUpstream = {
 const savedEnv = {
   email: process.env.X_API_EMAIL,
   key: process.env.X_API_KEY,
-  secrets: process.env.ENC_DECRYPTION_KEYS,
+  decryptionKey1: process.env.ENC_DECRYPTION_KEY_1,
+  decryptionKey2: process.env.ENC_DECRYPTION_KEY_2,
   merchantId: process.env.X_MERCHANT_ID,
 };
 const originalFetch = globalThis.fetch;
@@ -124,7 +125,8 @@ function restoreEnv(name: string, value: string | undefined): void {
 function setConfiguredEnv(): void {
   process.env.X_API_EMAIL = "test@example.com";
   process.env.X_API_KEY = "test-api-key";
-  process.env.ENC_DECRYPTION_KEYS = configuredSecrets;
+  process.env.ENC_DECRYPTION_KEY_1 = configuredEnv.ENC_DECRYPTION_KEY_1;
+  process.env.ENC_DECRYPTION_KEY_2 = configuredEnv.ENC_DECRYPTION_KEY_2;
   delete process.env.X_MERCHANT_ID;
 }
 
@@ -149,32 +151,59 @@ beforeAll(() => {
   privateKeyPem = pair.privateKey;
   secretBlobA = makeSecretBlob(rawKeyA, privateKeyPem);
   secretBlobB = makeSecretBlob(rawKeyB, privateKeyPem);
-  configuredSecrets = `036d99${secretBlobA},272D3E${secretBlobB}`;
+  configuredEnv = {
+    ENC_DECRYPTION_KEY_1: `036d99${secretBlobA}`,
+    ENC_DECRYPTION_KEY_2: `272D3E${secretBlobB}`,
+  };
 });
 
 afterEach(() => {
   restoreEnv("X_API_EMAIL", savedEnv.email);
   restoreEnv("X_API_KEY", savedEnv.key);
-  restoreEnv("ENC_DECRYPTION_KEYS", savedEnv.secrets);
+  restoreEnv("ENC_DECRYPTION_KEY_1", savedEnv.decryptionKey1);
+  restoreEnv("ENC_DECRYPTION_KEY_2", savedEnv.decryptionKey2);
   restoreEnv("X_MERCHANT_ID", savedEnv.merchantId);
   globalThis.fetch = originalFetch;
   fetchCalls = [];
 });
 
 describe("ENC authorization", () => {
-  test("parses color-prefixed secrets and rejects malformed config", () => {
-    const parsed = parseConfiguredSecrets(configuredSecrets);
+  test("parses color-prefixed secrets from numbered env vars and rejects malformed config", () => {
+    const parsed = parseConfiguredSecrets(configuredEnv);
     expect(parsed.map((secret) => secret.color)).toEqual([
       "#036d99",
       "#272d3e",
     ]);
-    expect(() => parseConfiguredSecrets(undefined)).toThrow(ConfigError);
-    expect(() => parseConfiguredSecrets("036d99not-base64!")).toThrow(
-      ConfigError,
-    );
-    expect(() => parseConfiguredSecrets(`12345${secretBlobA}`)).toThrow(
-      ConfigError,
-    );
+    const numericOrder = parseConfiguredSecrets({
+      ENC_DECRYPTION_KEY_10: `036d99${secretBlobA}`,
+      ENC_DECRYPTION_KEY_2: `272d3e${secretBlobB}`,
+    });
+    expect(numericOrder.map((secret) => secret.color)).toEqual([
+      "#272d3e",
+      "#036d99",
+    ]);
+
+    expect(() => parseConfiguredSecrets({})).toThrow(ConfigError);
+    expect(() =>
+      parseConfiguredSecrets({ ENC_DECRYPTION_KEY_1: "036d99not-base64!" }),
+    ).toThrow(ConfigError);
+    expect(() =>
+      parseConfiguredSecrets({ ENC_DECRYPTION_KEY_1: `12345${secretBlobA}` }),
+    ).toThrow(ConfigError);
+    expect(() =>
+      parseConfiguredSecrets({
+        ENC_DECRYPTION_KEY_1: `036d99${secretBlobA},272d3e${secretBlobB}`,
+      }),
+    ).toThrow(ConfigError);
+    expect(() =>
+      parseConfiguredSecrets({ ENC_DECRYPTION_KEY_0: `036d99${secretBlobA}` }),
+    ).toThrow(ConfigError);
+    expect(
+      parseConfiguredSecrets({
+        ENC_DECRYPTION_KEY_1: `036d99${secretBlobA}`,
+        ENC_DECRYPTION_KEY_10: `272d3e${secretBlobB}`,
+      }).map((secret) => secret.color),
+    ).toEqual(["#036d99", "#272d3e"]);
   });
 
   test("selects the color of the matching secret and tolerates loose header base64", () => {
@@ -188,7 +217,7 @@ describe("ENC authorization", () => {
       signatureFirst: true,
       loose: true,
     });
-    const result = decryptAuthorization(header, parseConfiguredSecrets(configuredSecrets), now);
+    const result = decryptAuthorization(header, parseConfiguredSecrets(configuredEnv), now);
     expect(result.color).toBe("#036d99");
     expect(result.payload).toMatchObject(payload);
   });
@@ -201,13 +230,13 @@ describe("ENC authorization", () => {
       date: wibStamp(now),
     };
     const header = authHeader(rawKeyB, signPayload(payload));
-    const result = decryptAuthorization(header, parseConfiguredSecrets(configuredSecrets), now);
+    const result = decryptAuthorization(header, parseConfiguredSecrets(configuredEnv), now);
     expect(result.color).toBe("#272d3e");
   });
 
   test("parses payload date as Asia/Jakarta local time (UTC+7)", () => {
     const now = new Date("2026-12-21T10:00:00Z");
-    const secrets = parseConfiguredSecrets(configuredSecrets);
+    const secrets = parseConfiguredSecrets(configuredEnv);
     const payload = {
       idmember: "AGEN-01",
       token: "tok-secret",
@@ -238,7 +267,7 @@ describe("ENC authorization", () => {
       token: "tok-secret",
       date: wibStamp(now),
     };
-    const secrets = parseConfiguredSecrets(configuredSecrets);
+    const secrets = parseConfiguredSecrets(configuredEnv);
     const validSignature = signPayload(basePayload);
 
     expect(() =>
@@ -367,10 +396,28 @@ describe("GET /api/qris", () => {
     expect(fetchCalls).toHaveLength(0);
   });
 
+  test("returns 500 when numbered decryption keys are missing or invalid", async () => {
+    setConfiguredEnv();
+    delete process.env.ENC_DECRYPTION_KEY_1;
+    delete process.env.ENC_DECRYPTION_KEY_2;
+    mockUpstream(() => Response.json(sampleUpstream));
+    const request = new Request("https://qris.example/api/qris");
+
+    let response = await qrisHandler.fetch(request);
+    expect(response.status).toBe(500);
+    expect((await response.json()).reason).toBe("encryption_keys_missing");
+
+    process.env.ENC_DECRYPTION_KEY_1 = `036d99${secretBlobA}`;
+    process.env.ENC_DECRYPTION_KEY_2 = "036d99not-base64!";
+    response = await qrisHandler.fetch(request);
+    expect(response.status).toBe(500);
+    expect((await response.json()).reason).toBe("encryption_keys_invalid");
+    expect(fetchCalls).toHaveLength(0);
+  });
+
   test("returns 500 when required secrets are missing", async () => {
+    setConfiguredEnv();
     delete process.env.X_API_KEY;
-    process.env.X_API_EMAIL = "test@example.com";
-    process.env.ENC_DECRYPTION_KEYS = configuredSecrets;
     mockUpstream(() => Response.json(sampleUpstream));
 
     const response = await qrisHandler.fetch(
