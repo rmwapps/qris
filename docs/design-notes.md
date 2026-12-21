@@ -72,7 +72,7 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
   display, Instrument Sans body, DM Mono for codes and time, and a large QR label on a tinted
   tray whose frame follows the image's natural aspect ratio (no fixed square or letterbox); no
   page header, cool neutral surfaces, and the matched `theme.color` drives the page tint, tray,
-  heading, status stamp, and primary action. **Why:** the earlier warm paper and green read as a
+  heading, and primary action. **Why:** the earlier warm paper and green read as a
   fixed Dose skin instead of the applied ENC key theme, and a header plus a wide container made
   the QR small; the upstream QRIS poster is portrait (1400x1972), so a square frame wasted space.
   **Trap:** surface colors, focus rings and text stay token-backed; the dynamic key accent is

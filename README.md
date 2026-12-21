@@ -17,7 +17,7 @@ with Node.js Vercel Functions at `/api/entry` and `/api/qris`.
    `X_MERCHANT_ID` env var when non-blank):
    `https://portalmitra.akunqu.com/api/plugins/qris/corporate?user=APPS0119`.
 5. The function returns a whitelisted result plus `theme.color` for the matched decryption key;
-   the Svelte screen derives its page tint, QR tray, heading, status stamp, and primary action from
+   the Svelte screen derives its page tint, QR tray, heading, and primary action from
    that color. The QR frame follows the image's natural aspect ratio. Opening the QR image link
    appends `?newbrowser=ok` and opens in a new tab.
 

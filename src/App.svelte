@@ -148,17 +148,6 @@
     };
   }
 
-  function statusLabel(status: string): string {
-    switch (status.toLowerCase()) {
-      case "active":
-        return "Aktif";
-      case "inactive":
-        return "Nonaktif";
-      default:
-        return status;
-    }
-  }
-
   function fail(
     title: string,
     message: string,
@@ -417,12 +406,9 @@
       {:else if data}
         <article class="qr-sheet" aria-labelledby="merchant-name">
           <div class="sheet-head">
-            <div class="status-row">
-              <h1 id="merchant-name" class="merchant-name gesture-target">
-                {data.result.merchant}
-              </h1>
-              <span class="status-stamp">{statusLabel(data.result.status)}</span>
-            </div>
+            <h1 id="merchant-name" class="merchant-name gesture-target">
+              {data.result.merchant}
+            </h1>
             <p class="owner-name">{data.result.nama}</p>
           </div>
 
@@ -442,10 +428,6 @@
             <div class="detail-row">
               <dt>NMID</dt>
               <dd>{data.result.nmid}</dd>
-            </div>
-            <div class="detail-row">
-              <dt>Kode reseller</dt>
-              <dd>{data.reseller_code}</dd>
             </div>
           </dl>
 
