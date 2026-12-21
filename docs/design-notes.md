@@ -110,15 +110,15 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
   image URL with `newbrowser=ok` in a new tab; the inline QR image `src` stays untouched. **Why:**
   the upstream QR image endpoint needs the new-browser marker when opened as a standalone tab.
   **Trap:** do not mutate `result.url` used by the image; only build the button href from it.
-- **Validated QRIS payload is cached in tab-scoped `sessionStorage`.** `src/App.svelte` stores
-  the validated response under `qris-payload`; when meta auth is missing or placeholder on
-  back/reload, it renders that cached payload without calling `/api/qris`, and it removes the
-  legacy `qris-enc-auth` key. **Why:** entry injects auth only on the handshake navigation, so
-  reopening `/` after opening the QR image re-requests the shell without `Authorization` and
-  wrongly showed "Belum terdaftar"; caching the display payload keeps the user's QRIS available.
-  **Trap:** cache only the validated, whitelisted payload in tab-scoped `sessionStorage`; never
-  store the ENC header, token, or persistent `localStorage`, and only use the cache when auth is
-  absent (not to hide API errors).
+- **Validated QRIS payload is cached in `localStorage` for 6 days of inactivity.** `src/App.svelte`
+  stores `{ payload, lastUsedAt }` under `qris-payload`; a valid entry renders the QRIS and its
+  `theme.color` without calling `/api/qris` even when meta auth is present, refreshing
+  `lastUsedAt`. Expired (>= 6 days) or invalid entries are removed and fall through to
+  auth/fetch; legacy `qris-enc-auth` and session `qris-payload` keys are removed. **Why:** entry
+  injects auth only on the handshake navigation, and reopening should present the stored QRIS and
+  color immediately without decrypting or fetching upstream. **Trap:** cache only the validated,
+  whitelisted payload; never store the ENC header or token. Because the cache wins over new auth,
+  another account in the same browser reuses the cached QRIS until expiry or storage is cleared.
 - **Auth and lookup failures are treated as "Belum terdaftar".** Missing/placeholder
    authorization, `/api/qris` `401`, and upstream lookup `502` responses show a registration state
    whose **Daftar QRIS** button opens

@@ -183,9 +183,9 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
 - **ENC entry point.** `api/qris.ts` decrypts the `Authorization: ENC ...` header exactly per
   `enc-authorization-decryption.md`: verify HMAC-SHA3-512 before AES-256-CBC, RSA-OAEP SHA-1,
   enforce the 300-second Asia/Jakarta (WIB, UTC+7) timestamp window, never log or return the
-  header, secrets, decrypted token, or raw upstream body. Send `X_MERCHANT_ID` when non-blank as
-  upstream `X-Merchant-ID`,
-  otherwise the decrypted `payload.idmember`; `X_API_EMAIL`, `X_API_KEY`,
+  header, secrets, decrypted token, or raw upstream body. Always send the decrypted
+  `payload.idmember` as upstream `?user=`; send `X_MERCHANT_ID` when non-blank as upstream
+  `X-Merchant-ID`, otherwise the decrypted `payload.idmember`; `X_API_EMAIL`, `X_API_KEY`,
   numbered `ENC_DECRYPTION_KEY_<n>` vars (one `<6-hex-color><strict-base64-secret>` per var, no
   commas; lowest-numbered HMAC match wins), and optional `X_MERCHANT_ID` are server-only Vercel
   secrets. Responses are `Cache-Control: no-store`; expose only whitelisted result fields,
@@ -193,10 +193,12 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
 - **SPA auth + UI.** Parent navigation to `/` carries `Authorization: ENC ...`; `middleware.ts`
   rewrites root to `api/entry.ts`, which escapes/injects it into the
   `<meta name="daily-checkin-auth">` placeholder (`__DAILY_CHECKIN_AUTH__`) with `no-store`.
-  `src/App.svelte` treats missing/placeholder as absent, validates and caches the QRIS payload in
-  tab-scoped `sessionStorage` (`qris-payload`) so back/reload without meta auth still renders, and
-  calls same-origin `/api/qris` when auth is present; never store the ENC header/token or put auth
-  in URLs or persistent storage. Normal UI presents the user's QRIS and shows no ENC, lookup, or
+  `src/App.svelte` treats missing/placeholder as absent, validates and caches the whitelisted QRIS
+  payload (including theme color) in `localStorage` (`qris-payload` = `{payload,lastUsedAt}`) with
+  a 6-day sliding inactivity TTL. A valid cache renders before auth/fetch and refreshes
+  `lastUsedAt`; expired/invalid entries are removed and fall through to auth/fetch (or the
+  registration state). Never store the ENC header/token; persistent storage holds only the
+  validated whitelisted payload. Normal UI presents the user's QRIS and shows no ENC, lookup, or
   developer metadata; auth failures (missing/placeholder header, `401`, or upstream lookup `502`)
   show a "Belum terdaftar" state with a **Daftar QRIS** button opening
   `https://portalmitra.akunqu.com/api/qris-pendaftaran/c9411d6beac6b676955c6e92f25405840afe/?newbrowser=ok`
@@ -211,8 +213,8 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
   and class hooks. Never replace the image-link `render` snippet with a plain anchor.
 - **UI verification.** A visible UI change is verified in a real browser: both color schemes, a
   desktop width and ~390px mobile with no horizontal overflow, and an empty console error list.
-  Verify the missing-auth/401 registration state, the hidden developer metadata gesture, and the
-  seeded meta-tag auth path against a mocked `/api/qris` when real secrets are absent. Run
+  Verify the missing-auth/401/502 registration state, the hidden developer metadata gesture, and
+  the seeded meta-tag auth path against a mocked `/api/qris` when real secrets are absent. Run
   `bun test tests` for ENC/API/entry behavior.
 - **Memory configuration.** `.env` is untracked; copy `.env.example` and set `MEMORY_EMBED_*`
   (endpoint, model, API key) before using `bun run memread`/`memwrite`. Without a model every memory

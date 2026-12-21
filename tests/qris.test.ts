@@ -332,7 +332,7 @@ describe("GET /api/qris", () => {
     expect(fetchCalls).toHaveLength(1);
     const call = fetchCalls[0];
     expect(call.url).toBe(
-      "https://portalmitra.akunqu.com/api/plugins/qris/corporate?user=APPS0119",
+      "https://portalmitra.akunqu.com/api/plugins/qris/corporate?user=AGEN-02",
     );
     expect(call.method).toBe("GET");
     expect(call.headers.get("content-type")).toBe("application/json");
@@ -371,6 +371,9 @@ describe("GET /api/qris", () => {
     const response = await qrisHandler.fetch(request);
     expect(response.status).toBe(200);
     expect(fetchCalls).toHaveLength(1);
+    expect(fetchCalls[0].url).toBe(
+      "https://portalmitra.akunqu.com/api/plugins/qris/corporate?user=AGEN-02",
+    );
     expect(fetchCalls[0].headers.get("x-merchant-id")).toBe("MERCHANT-FIXED");
     const body = await response.json();
     expect(body.reseller_code).toBe("AGEN-02");

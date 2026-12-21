@@ -11,9 +11,9 @@ Functions at `api/entry.ts` (handshake HTML injection) and `api/qris.ts` (ENC de
 fetch), with `middleware.ts` rewriting `/` to `/api/entry` before static files. ENC crypto lives
 in `server/enc-auth.ts`; entry escaping in `server/entry.ts`. No database, server process, or
 runtime state. Vercel secrets are `X_API_EMAIL`, `X_API_KEY`, numbered
-`ENC_DECRYPTION_KEY_<n>` vars (one key per var), and optional `X_MERCHANT_ID`; the upstream
-`X-Merchant-ID` is `X_MERCHANT_ID` when non-blank, otherwise the
-decrypted `payload.idmember`. Agent-loop state lives in `memory/` (committed JSON, empty until
+`ENC_DECRYPTION_KEY_<n>` vars (one key per var), and optional `X_MERCHANT_ID`; upstream `?user=`
+is always the decrypted `payload.idmember`, and `X-Merchant-ID` is `X_MERCHANT_ID` when non-blank,
+otherwise the decrypted `payload.idmember`. Agent-loop state lives in `memory/` (committed JSON, empty until
 configured) and `.agents/live/` (untracked).
 
 ## Deploying
@@ -34,10 +34,10 @@ Vercel auto-detects Vite, the `api/` directory, and root Routing Middleware:
    with a valid header and verify `200`, expected theme color, and QR image; open the SPA through
    the handshake in a browser and check both schemes plus ~390px width with no console errors.
    Opening `/` without a header (or with a `401` / upstream lookup `502` from `/api/qris`) serves
-   the "Belum terdaftar" state with the **Daftar QRIS** link in a new tab; opening the QR image and
-   going back (or
-   reloading) renders the cached payload from tab `sessionStorage` without re-calling the API.
-   Hold or tap the heading five times to reveal developer metadata.
+  the "Belum terdaftar" state with the **Daftar QRIS** link in a new tab; opening the QR image and
+  going back (or reloading) renders the cached `localStorage` payload without re-calling `/api/qris`,
+  and an entry untouched for 6 days is removed. Hold or tap the heading five times to reveal
+  developer metadata.
 
 Environment variable changes require a redeploy/new deployment to take effect.
 

@@ -6,7 +6,7 @@ import {
 } from "../server/enc-auth.js";
 
 const UPSTREAM_URL =
-  "https://portalmitra.akunqu.com/api/plugins/qris/corporate?user=APPS0119";
+  "https://portalmitra.akunqu.com/api/plugins/qris/corporate";
 const UPSTREAM_TIMEOUT_MS = 8000;
 
 class UpstreamError extends Error {}
@@ -83,10 +83,13 @@ async function lookupQris(
   merchantId: string,
   email: string,
   apiKey: string,
+  userId: string,
 ): Promise<QrisResult> {
   let response: Response;
   try {
-    response = await fetch(UPSTREAM_URL, {
+    const upstreamUrl = new URL(UPSTREAM_URL);
+    upstreamUrl.searchParams.set("user", userId);
+    response = await fetch(upstreamUrl, {
       method: "GET",
       headers: {
         "Content-Type": "application/json",
@@ -165,7 +168,12 @@ export default {
       // Optional fixed X-Merchant-ID; otherwise use the decrypted reseller code.
       const merchantId =
         process.env.X_MERCHANT_ID?.trim() || authorized.payload.idmember;
-      result = await lookupQris(merchantId, email, apiKey);
+      result = await lookupQris(
+        merchantId,
+        email,
+        apiKey,
+        authorized.payload.idmember,
+      );
     } catch {
       return jsonResponse(502, {
         error: "qr lookup failed",

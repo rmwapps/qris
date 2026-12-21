@@ -13,9 +13,9 @@ with Node.js Vercel Functions at `/api/entry` and `/api/qris`.
    `__DAILY_CHECKIN_AUTH__`, then returns the shell with `Cache-Control: no-store`.
 3. `src/App.svelte` reads that meta tag and calls `GET /api/qris` with the header.
 4. `api/qris.ts` decrypts the header with the configured brand secrets, extracts
-   `payload.idmember`, and sends it upstream as `X-Merchant-ID` (or uses the optional
-   `X_MERCHANT_ID` env var when non-blank):
-   `https://portalmitra.akunqu.com/api/plugins/qris/corporate?user=APPS0119`.
+   `payload.idmember`, and sends it upstream as `?user=<idmember>` and `X-Merchant-ID`; the
+   optional `X_MERCHANT_ID` env var, when non-blank, overrides only `X-Merchant-ID`:
+   `https://portalmitra.akunqu.com/api/plugins/qris/corporate?user=<idmember>`.
 5. The function returns a whitelisted result plus `theme.color` for the matched decryption key;
    the Svelte screen derives its page tint, QR tray, heading, and primary action from
    that color. The QR frame follows the image's natural aspect ratio. Opening the QR image link
@@ -24,9 +24,12 @@ with Node.js Vercel Functions at `/api/entry` and `/api/qris`.
 A caller can also invoke `GET /api/qris` directly with the `Authorization` header; no browser
 navigation can attach that header on its own.
 
-The validated QRIS payload is kept in tab-scoped `sessionStorage` (`qris-payload`) until the tab
-closes. When the meta authorization is missing on reload or back to `/`, the screen renders that
-cached payload instead of falling back to "Belum terdaftar"; the ENC header itself is never stored.
+The validated QRIS payload, including `theme.color`, is kept in persistent `localStorage` under
+`qris-payload` as `{ payload, lastUsedAt }` for **6 days of inactivity**. Each valid read
+refreshes `lastUsedAt`; expired or invalid entries are removed. While a valid cache exists,
+reopening or reloading `/` renders it immediately without calling `/api/qris`, even when meta
+authorization is present; the ENC header itself is never stored. A different account opened in the
+same browser reuses this cached QRIS until it expires or storage is cleared.
 
 ## Developer metadata
 

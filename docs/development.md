@@ -50,14 +50,16 @@ Tailwind CSS 4.3.x, UI SDK 0.1.0-beta.26.
   `/e/...`. Browser checks run against the Vite dev server (help: `npm run dev -- --port 5183`).
 - **Vercel Function secrets.** `X_API_EMAIL`, `X_API_KEY`, numbered
   `ENC_DECRYPTION_KEY_<n>` vars (one `<6-hex-color><strict-base64-secret>` per var, no commas),
-  and optional `X_MERCHANT_ID` are server-only; upstream `X-Merchant-ID` is `X_MERCHANT_ID` when
-  non-blank, otherwise decrypted `payload.idmember`. Never log or return the Authorization header,
+  and optional `X_MERCHANT_ID` are server-only; upstream `?user=` is always the decrypted
+  `payload.idmember`, and upstream `X-Merchant-ID` is `X_MERCHANT_ID` when non-blank, otherwise
+  decrypted `payload.idmember`. Never log or return the Authorization header,
   brand secrets, decrypted token, or upstream raw body.
  - **Entry handshake.** `middleware.ts` rewrites `/` to `api/entry.ts` before static files;
    `api/entry.ts` injects the request `Authorization` into the `__DAILY_CHECKIN_AUTH__` meta
   placeholder (HTML-escaped) with `Cache-Control: no-store`. The SPA caches the validated QRIS
-  payload in tab-scoped `sessionStorage` (`qris-payload`) and renders it when meta auth is absent
-  on back/reload; the ENC header is never stored. `npm run dev`/`npm run preview` do not run
+  payload in `localStorage` (`qris-payload` = `{payload,lastUsedAt}`) with a 6-day inactivity TTL,
+  renders a valid cache without `/api/qris` or auth decryption, and removes expired/invalid
+  entries; the ENC header is never stored. `npm run dev`/`npm run preview` do not run
   middleware/functions, so they show the "Belum terdaftar" registration state; unlock developer
   metadata by holding the page heading or tapping it five times. Use `npx vercel dev` or a
   deployment for the handshake.
