@@ -1,0 +1,92 @@
+@import "@ui-sdk/core/layer.css";
+@import "tailwindcss";
+@import "@ui-sdk/core/web.css" layer(components);
+
+@theme inline {
+  --font-sans: var(--ui-font-sans);
+  --font-mono: var(--ui-font-mono);
+
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-panel-strong: var(--panel-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-success: var(--success);
+}
+
+:root {
+  color-scheme: light dark;
+
+  --canvas: light-dark(oklch(0.975 0.006 265), oklch(0.165 0.014 265));
+  --panel: light-dark(oklch(1 0 0), oklch(0.205 0.016 265));
+  --panel-strong: light-dark(oklch(0.952 0.01 265), oklch(0.245 0.02 265));
+  --ink: light-dark(oklch(0.25 0.03 265), oklch(0.965 0.01 265));
+  --ink-muted: light-dark(oklch(0.47 0.02 265), oklch(0.75 0.02 265));
+  --line: light-dark(oklch(0.9 0.012 265), oklch(0.32 0.02 265));
+  --brand: light-dark(oklch(0.48 0.2 268), oklch(0.76 0.15 268));
+  --brand-ink: light-dark(oklch(0.985 0 0), oklch(0.16 0.02 268));
+  --brand-soft: light-dark(oklch(0.945 0.035 268), oklch(0.27 0.055 268));
+  --success: light-dark(oklch(0.55 0.15 155), oklch(0.78 0.16 155));
+
+  --ui-background: var(--canvas);
+  --ui-foreground: var(--ink);
+  --ui-muted: var(--panel-strong);
+  --ui-muted-foreground: var(--ink-muted);
+  --ui-border: var(--line);
+  --ui-input: light-dark(oklch(0.64 0.015 265), oklch(0.55 0.02 265));
+  --ui-primary: light-dark(oklch(0.42 0.2 268), oklch(0.82 0.12 268));
+  --ui-primary-foreground: light-dark(
+    oklch(0.985 0 0),
+    oklch(0.17 0.02 268)
+  );
+  --ui-ring: light-dark(oklch(0.5 0.2 268), oklch(0.75 0.14 268));
+  --ui-ring-border: light-dark(oklch(0.5 0.2 268), oklch(0.75 0.14 268));
+  --ui-overlay: light-dark(
+    oklch(0.2 0.02 265 / 0.45),
+    oklch(0 0 0 / 0.65)
+  );
+  --ui-shadow:
+    0 1px 2px light-dark(oklch(0 0 0 / 0.06), oklch(0 0 0 / 0.4)),
+    0 16px 40px -16px
+      light-dark(oklch(0.2 0.03 265 / 0.25), oklch(0 0 0 / 0.65));
+  --ui-radius: 0.625rem;
+  --ui-spacing: 0.25rem;
+  --ui-font-size: 0.875rem;
+  --ui-line-height: 1.5;
+  --ui-font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --ui-font-mono:
+    ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--ui-font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+}
+
+::selection {
+  background: var(--brand);
+  color: var(--brand-ink);
+}
+
+.hero-glow {
+  background: radial-gradient(
+    60% 70% at 50% 0%,
+    var(--brand-soft),
+    transparent 70%
+  );
+}

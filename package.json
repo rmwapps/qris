@@ -1,0 +1,34 @@
+{
+	"name": "qris-url",
+	"private": true,
+	"version": "0.0.0",
+	"type": "module",
+	"scripts": {
+		"dev": "vite",
+		"build": "vite build",
+		"preview": "vite preview",
+		"check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
+		"memwrite": "bun scripts/memory/mem.ts write",
+		"memread": "bun scripts/memory/mem.ts read",
+		"memedit": "bun scripts/memory/mem.ts edit",
+		"memdelete": "bun scripts/memory/mem.ts delete",
+		"claim": "bun scripts/live/live.ts claim",
+		"live": "bun scripts/live/live.ts live",
+		"release": "bun scripts/live/live.ts release"
+	},
+	"devDependencies": {
+		"@sveltejs/vite-plugin-svelte": "^7.3.3",
+		"@tsconfig/svelte": "^5.0.9",
+		"@types/node": "^26.6.12",
+		"svelte": "^5.61.0",
+		"svelte-check": "^4.8.0",
+		"typescript": "~6.0.3",
+		"vite": "^8.4.3"
+	},
+	"dependencies": {
+		"@tailwindcss/vite": "^4.3.5",
+		"@ui-sdk/core": "^0.1.0-beta.26",
+		"@ui-sdk/svelte": "^0.1.0-beta.26",
+		"tailwindcss": "^4.3.5"
+	}
+}
