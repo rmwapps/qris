@@ -77,7 +77,9 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
   the QR small; the upstream QRIS poster is portrait (1400x1972), so a square frame wasted space.
   **Trap:** surface colors, focus rings and text stay token-backed; the dynamic key accent is
   applied through `--key-accent` and an ink chosen for contrast, never as body text; keep the QR
-  label large and dominant without forcing a square aspect ratio.
+  label large and dominant without forcing a square aspect ratio, and keep the tray, label, and
+  image radii concentric via `--qr-label-radius` / `--qr-image-radius` (each subtracts the inner
+  padding), otherwise corners do not line up.
 - **Theme color comes from the matched decryption key.** `ENC_DECRYPTION_KEYS` entries are
    `<6-hex><base64 brand secret>`; the first HMAC match supplies `theme.color`, which the SPA sets
    as inline `--key-accent` on `.qr-themed`; derived `--accent`, `--accent-deep`, and

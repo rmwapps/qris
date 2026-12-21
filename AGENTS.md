@@ -175,9 +175,11 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
   `theme.color` drives `.qr-themed` via inline `--key-accent`: `--accent`, `--accent-deep`,
   `--accent-ink`, `--page-bg`, `--surface-bg`, `--label-bg`, `--rule`, `--heading`, and
   `--label-heading` are derived from it, and `App.svelte` picks readable ink per accent
-  (`data-accent-ink`). The QR label must stay large and dominant, and its frame must follow the
-  image's natural aspect ratio (no fixed square crop or letterbox); keep focus rings on
-  `--color-focus` and never put the dynamic accent on body text.
+  (`data-accent-ink`). The QR label must stay large and dominant, its frame must follow the
+  image's natural aspect ratio (no fixed square crop or letterbox), and tray/label/image radii
+  must stay concentric (`--qr-label-radius` subtracts tray padding, `--qr-image-radius` subtracts
+  frame padding); keep focus rings on `--color-focus` and never put the dynamic accent on body
+  text.
 - **ENC entry point.** `api/qris.ts` decrypts the `Authorization: ENC ...` header exactly per
   `enc-authorization-decryption.md`: verify HMAC-SHA3-512 before AES-256-CBC, RSA-OAEP SHA-1,
   enforce the 300-second Asia/Jakarta (WIB, UTC+7) timestamp window, never log or return the

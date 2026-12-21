@@ -36,8 +36,12 @@
   --rule-hair: 1px;
   --radius-card: 14px;
   --radius-input: 10px;
-  --radius-tray: 28px;
   --radius-pill: 999px;
+  --qr-tray-radius: clamp(20px, 2.6vw, 32px);
+  --qr-tray-padding: clamp(4px, 0.8vw, 8px);
+  --qr-frame-padding: clamp(4px, 0.5vw, 6px);
+  --qr-label-radius: calc(var(--qr-tray-radius) - var(--qr-tray-padding));
+  --qr-image-radius: calc(var(--qr-label-radius) - var(--qr-frame-padding));
   --display-weight: 700;
   --tracking-display: -0.03em;
 
@@ -236,14 +240,14 @@ button, input, select, textarea { font: inherit; }
   align-items: center;
   justify-content: center;
   min-width: 0;
-  padding: var(--space-xs);
+  padding: var(--qr-tray-padding);
 }
 .qr-stage::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  border-radius: var(--radius-tray);
+  border-radius: var(--qr-tray-radius);
   background:
     linear-gradient(
       180deg,
@@ -266,8 +270,8 @@ button, input, select, textarea { font: inherit; }
   width: 100%;
   max-width: 520px;
   margin-inline: auto;
-  padding: var(--space-2xs);
-  border-radius: var(--radius-card);
+  padding: var(--qr-frame-padding);
+  border-radius: var(--qr-label-radius);
   background: var(--label-bg);
   color: var(--color-label-ink);
   box-shadow: var(--shadow-lift);
@@ -275,7 +279,7 @@ button, input, select, textarea { font: inherit; }
 .qr-image {
   width: 100%;
   height: auto;
-  border-radius: var(--radius-input);
+  border-radius: var(--qr-image-radius);
   background: var(--color-label);
 }
 
@@ -453,11 +457,7 @@ button, input, select, textarea { font: inherit; }
       "actions";
     row-gap: var(--space-md);
   }
-  .qr-stage { padding: var(--space-2xs); }
-  .qr-label {
-    max-width: none;
-    padding: var(--space-2xs);
-  }
+  .qr-label { max-width: none; }
   .sheet-actions { width: 100%; }
   .dose-button { width: 100%; }
   .note-sheet { padding: var(--space-lg); }
