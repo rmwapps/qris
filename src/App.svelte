@@ -32,13 +32,29 @@
   let controller: AbortController | null = null;
 
   const accent = $derived(data?.theme.color ?? null);
-  const pageStyle = $derived(accent ? `--accent: ${accent};` : undefined);
+  const pageStyle = $derived(accent ? `--key-accent: ${accent};` : undefined);
+  const accentInk = $derived(inkForAccent(accent));
   const qrUrl = $derived(data?.result.url ?? "");
   const imageAlt = $derived(
     data
       ? `QRIS ${data.result.merchant} untuk ${data.result.nama}`
       : "QRIS code",
   );
+
+  function inkForAccent(hex: string | null): "paper" | "ink" {
+    if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return "paper";
+    const linear = (offset: number) => {
+      const channel = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+      return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance =
+      0.2126 * linear(1) + 0.7152 * linear(3) + 0.0722 * linear(5);
+    const withPaper = (0.93 + 0.05) / (luminance + 0.05);
+    const withInk = (luminance + 0.05) / (0.012 + 0.05);
+    return withPaper >= withInk ? "paper" : "ink";
+  }
 
   function inspectAuthMeta(): { authorization: string; debug: string } {
     const meta = document.querySelector<HTMLMetaElement>(
@@ -217,134 +233,42 @@
 </script>
 
 <div
-  class="qr-themed relative min-h-dvh overflow-x-clip bg-canvas text-ink"
+  class="qr-themed app-shell"
   style={pageStyle}
+  data-accent-ink={accentInk}
 >
-  <div
-    class="qr-aurora pointer-events-none absolute inset-x-0 top-0 h-[420px]"
-    aria-hidden="true"
-  ></div>
+  <div class="window-light" aria-hidden="true"></div>
 
-  <div class="relative z-10 flex min-h-dvh flex-col">
-    <header
-      class="mx-auto flex w-full max-w-xl items-center justify-between gap-3 px-5 pt-5 sm:px-6"
-    >
-      <div class="flex items-center gap-2.5">
-        <span
-          class="grid size-8 place-items-center rounded-xl bg-accent-soft text-ink ring-1 ring-accent-line"
-          aria-hidden="true"
-        >
-          <svg
-            class="size-4"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <rect width="5" height="5" x="3" y="3" rx="1"></rect>
-            <rect width="5" height="5" x="16" y="3" rx="1"></rect>
-            <rect width="5" height="5" x="3" y="16" rx="1"></rect>
-            <path d="M21 16h-3a2 2 0 0 0-2 2v3"></path>
-            <path d="M21 21v.01"></path>
-            <path d="M12 7v3a2 2 0 0 1-2 2H7"></path>
-            <path d="M3 12h.01"></path>
-            <path d="M12 3h.01"></path>
-            <path d="M12 16v.01"></path>
-            <path d="M16 12h1"></path>
-            <path d="M21 12v.01"></path>
-            <path d="M12 21v-1"></path>
-          </svg>
-        </span>
-        <span class="text-sm font-semibold tracking-tight text-ink">
-          QRIS Lookup
-        </span>
-      </div>
-
-      {#if phase === "ready"}
-        <span
-          class="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel/80 px-2.5 py-1 text-[11px] font-medium text-ink-muted backdrop-blur"
-        >
-          <span class="size-1.5 rounded-full bg-success" aria-hidden="true"
-          ></span>
-          Verified ENC
-        </span>
-      {/if}
+  <div class="app-frame">
+    <header class="app-header">
+      <span class="wordmark">QRIS</span>
+      <span class="header-note">Merchant payment display</span>
     </header>
 
-    <main
-      class="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-5 py-8 sm:px-6 sm:py-10"
-    >
+    <main class="app-main">
       {#if phase === "loading"}
-        <section
-          class="rounded-[30px] border border-line bg-panel p-6 shadow-xl shadow-black/5 sm:p-7"
-          aria-busy="true"
-          aria-live="polite"
-        >
-          <div class="flex items-center gap-3 text-sm font-medium text-ink-muted">
-            <span
-              class="size-4 animate-spin rounded-full border-2 border-line border-t-ink"
-              aria-hidden="true"
-            ></span>
-            Loading QRIS…
-          </div>
-          <div
-            class="mx-auto mt-6 aspect-square w-full max-w-[286px] animate-pulse rounded-3xl bg-panel-strong"
-          ></div>
-          <div class="mt-5 space-y-2.5">
-            <div class="h-4 w-2/3 animate-pulse rounded-full bg-panel-strong"></div>
-            <div class="h-4 w-1/2 animate-pulse rounded-full bg-panel-strong"></div>
+        <section class="note-sheet" aria-busy="true" aria-live="polite">
+          <h1 class="note-title">Loading QRIS</h1>
+          <div class="loading-body" aria-hidden="true">
+            <div class="loading-image"></div>
+            <div class="loading-line"></div>
+            <div class="loading-line loading-line--short"></div>
           </div>
         </section>
       {:else if phase === "error" && failure}
-        <section
-          class="rounded-[30px] border border-line bg-panel p-6 shadow-xl shadow-black/5 sm:p-8"
-          role="alert"
-        >
-          <span
-            class="grid size-11 place-items-center rounded-2xl bg-panel-strong text-danger"
-            aria-hidden="true"
-          >
-            <svg
-              class="size-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <circle cx="12" cy="12" r="10"></circle>
-              <path d="M12 8v4"></path>
-              <path d="M12 16h.01"></path>
-            </svg>
-          </span>
-          <h1 class="mt-4 text-xl font-semibold tracking-tight text-ink">
-            {failure.title}
-          </h1>
-          <p class="mt-2 text-sm leading-6 text-ink-muted">
-            {failure.message}
-          </p>
-          <details
-            open
-            class="mt-4 rounded-2xl border border-line bg-panel-strong/60 p-3.5 text-xs"
-          >
-            <summary
-              class="cursor-pointer select-none font-semibold text-ink"
-            >
-              Debug details
-            </summary>
-            <pre
-              class="mt-3 whitespace-pre-wrap break-words font-mono text-[11px] leading-5 text-ink-muted"
-            >{failure.debug.join("\n")}</pre>
+        <section class="note-sheet" role="alert">
+          <h1 class="note-title">{failure.title}</h1>
+          <p class="note-copy">{failure.message}</p>
+          <details open class="debug-panel">
+            <summary>Debug details</summary>
+            <pre>{failure.debug.join("\n")}</pre>
           </details>
           {#if failure.retry}
-            <div class="mt-6">
+            <div class="note-actions">
               <Button
                 onclick={load}
                 pendingAnnouncement="Loading QRIS"
-                class="h-auto rounded-2xl px-5 py-3 text-sm font-semibold"
+                class="dose-button"
               >
                 Try again
               </Button>
@@ -352,90 +276,53 @@
           {/if}
         </section>
       {:else if data}
-        <article
-          class="overflow-hidden rounded-[30px] border border-accent-line bg-panel shadow-2xl shadow-black/10"
-        >
-          <div class="h-1.5 w-full bg-accent"></div>
-          <div class="flex flex-col gap-5 p-5 sm:p-7">
-            <header class="flex items-start justify-between gap-4">
-              <div class="min-w-0">
-                <p
-                  class="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-muted"
-                >
-                  Merchant QRIS
-                </p>
-                <h1
-                  class="mt-1 truncate text-xl font-semibold tracking-tight text-ink sm:text-2xl"
-                >
-                  {data.result.merchant}
-                </h1>
-                <p class="mt-1 truncate text-sm text-ink-muted">
-                  {data.result.nama}
-                </p>
-              </div>
-              <span
-                class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold capitalize text-ink ring-1 ring-accent-line"
-              >
-                <span class="size-1.5 rounded-full bg-success" aria-hidden="true"
-                ></span>
-                {data.result.status}
-              </span>
-            </header>
+        <article class="qr-sheet" aria-labelledby="merchant-name">
+          <div class="sheet-head">
+            <div class="status-row">
+              <h1 id="merchant-name" class="merchant-name">
+                {data.result.merchant}
+              </h1>
+              <span class="status-stamp">{data.result.status}</span>
+            </div>
+            <p class="owner-name">{data.result.nama}</p>
+          </div>
 
-            <div class="rounded-3xl border border-line bg-white p-3.5 sm:p-4">
+          <div class="qr-stage">
+            <div class="qr-label">
               <img
                 src={data.result.url}
                 alt={imageAlt}
-                class="mx-auto block h-auto max-h-[340px] w-auto max-w-full rounded-2xl"
+                class="qr-image"
                 decoding="async"
+                fetchpriority="high"
               />
+              <div class="qr-stub">Scan to pay</div>
             </div>
+          </div>
 
-            <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div class="rounded-2xl border border-line bg-panel-strong/60 p-3.5">
-                <dt
-                  class="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted"
-                >
-                  NMID
-                </dt>
-                <dd
-                  class="mt-1 break-all font-mono text-sm font-medium text-ink"
-                >
-                  {data.result.nmid}
-                </dd>
-              </div>
-              <div class="rounded-2xl border border-line bg-panel-strong/60 p-3.5">
-                <dt
-                  class="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted"
-                >
-                  Reseller code
-                </dt>
-                <dd
-                  class="mt-1 break-all font-mono text-sm font-medium text-ink"
-                >
-                  {data.reseller_code}
-                </dd>
-              </div>
-            </dl>
+          <dl class="sheet-details">
+            <div class="detail-row">
+              <dt>NMID</dt>
+              <dd>{data.result.nmid}</dd>
+            </div>
+            <div class="detail-row">
+              <dt>Reseller code</dt>
+              <dd>{data.reseller_code}</dd>
+            </div>
+            <div class="detail-row">
+              <dt>Verified</dt>
+              <dd>{data.date} WIB</dd>
+            </div>
+          </dl>
 
-            <Button
-              class="h-auto w-full rounded-2xl py-3.5 text-sm font-semibold"
-            >
+          <div class="sheet-actions">
+            <Button class="dose-button">
               {#snippet render({ props })}
-                <a
-                  {...props}
-                  href={qrUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
+                <a {...props} href={qrUrl} target="_blank" rel="noreferrer">
                   Open QRIS image
                 </a>
               {/snippet}
             </Button>
-
-            <p class="text-center text-[11px] text-ink-muted">
-              Verified {data.date} UTC · accent from decryption key
-            </p>
           </div>
         </article>
       {/if}

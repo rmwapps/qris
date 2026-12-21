@@ -24,17 +24,18 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
   default sizes; Tailwind's preflight would otherwise reset them and utilities would lose to them.
   **Trap:** importing `web.css` from `main.ts`, or reordering the imports, silently breaks popup
   hiding and component sizing.
-- **Theme tokens use `light-dark()`.** `src/app.css` defines Tailwind `@theme inline` colors and
-  `--ui-*` overrides from `:root` variables backed by `light-dark()`, and the page follows the system
-  color scheme. **Why:** one token set serves both schemes and keeps UI SDK `web.css` in sync with
-  Tailwind utilities. **Trap:** hardcoding light-only Tailwind colors in `App.svelte` breaks dark mode;
-  check both schemes in a browser.
-- **UI SDK components instead of native widgets.** `src/App.svelte` uses `Tabs`, `Select`, `Field`,
-  `Input`/`InputClear`, `Switch`, `Button`, `Dialog`, and `Toast` from `@ui-sdk/svelte/*`, with
-  state in Svelte 5 runes (`$state`, `$derived`). **Why:** keyboard, focus recovery, dismissal and
-  ARIA come from `@ui-sdk/core`; hand-written `role=` markup drifts from that behavior. **Trap:**
-  `Select` trigger shows its label in DOM content, not a native input value; tests must read its
-  accessible text, not `.value`.
+- **Theme tokens use `light-dark()`.** `src/app.css` defines Hallmark Dose tokens in `:root`
+  backed by `light-dark()` (Dose white and night grounds) and maps `--ui-*` overrides from them;
+  the page follows the system color scheme. **Why:** one token set serves both schemes and keeps
+  UI SDK `web.css` in sync. **Trap:** hardcoding light-only colors in `App.svelte` or adding
+  literal colors outside `:root` breaks dark mode and the Hallmark floor; check both schemes in a
+  browser.
+- **UI SDK components instead of native widgets.** `src/App.svelte` uses `Button` from
+  `@ui-sdk/svelte/button` for the retry and image-link actions, with state in Svelte 5 runes
+  (`$state`, `$derived`). **Why:** keyboard, pending announcements, focus retention and link
+  semantics come from `@ui-sdk/core`; hand-written `role=` or button markup drifts from that
+  behavior. **Trap:** do not replace the `render` snippet for the image link with a plain styled
+  anchor; keep the UI SDK button behavior and style it through `.dose-button`.
 - **Local compact of the installed `ui-sdk` skill.** `.agents/skills/ui-sdk/SKILL.md` was trimmed
   to the Epimetheus 4,500-character ceiling; moved detail lives in `references/setup.md`,
   `references/done.md`, and `references/report-a-bug.md`. **Why:** the skills CLI installed the
@@ -67,13 +68,20 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
    specifiers resolve under Bun/tsc but fail at module load in production with
    `FUNCTION_INVOCATION_FAILED` before the handler runs. **Trap:** local `bun test` and `npm run
    check` cannot catch this; verify with `vercel build` / actual deployment.
- - **Theme color comes from the matched decryption key.** `ENC_DECRYPTION_KEYS` entries are
+ - **The interface uses Hallmark's Dose material.** Paper ground, green-black ink, translucent
+  plastic tray, Schibsted Grotesk display, Instrument Sans body, DM Mono for codes and time; the
+  QR label on a tray is the one signature. **Why:** the previous purple-gradient card read as
+  generic AI UI; Dose gives a quiet, exact pharmacy-label surface that fits a payment credential.
+  **Trap:** surface colors, focus rings and text stay token-backed; the dynamic key accent is
+  applied through `--key-accent` and an ink chosen for contrast, never as body text.
+- **Theme color comes from the matched decryption key.** `ENC_DECRYPTION_KEYS` entries are
    `<6-hex><base64 brand secret>`; the first HMAC match supplies `theme.color`, which the SPA sets
-   as inline `--accent` on `.qr-themed`; derived `--accent-soft` and `--accent-line` are declared
-   on that same element. **Why:** one deployment serves multiple brands/resellers and the card
-   should visually identify which key authenticated it. **Trap:** computing derived tokens on
-   `:root` ignores the per-request override; and never use the dynamic accent for text or the
-   focus ring because arbitrary hex colors can fail 3:1/4.5:1 contrast.
+   as inline `--key-accent` on `.qr-themed`; derived `--accent`, `--accent-deep`, and
+   `--accent-ink` are declared on that same element, and `App.svelte` sets `data-accent-ink` to
+   pick readable ink for the accent. **Why:** one deployment serves multiple brands/resellers and
+   the card should visually identify which key authenticated it. **Trap:** computing derived
+   tokens on `:root` ignores the per-request override; and never use the dynamic accent for body
+   text or the focus ring because arbitrary hex colors can fail 3:1/4.5:1 contrast.
 - **SPA auth arrives through `<meta name="daily-checkin-auth">`.** `index.html` ships a
   `__DAILY_CHECKIN_AUTH__` placeholder. Parent navigation to `/` carries the ENC header; Vercel
   root Routing Middleware (`middleware.ts`) rewrites `/` to `api/entry.ts`, which escapes the

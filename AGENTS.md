@@ -166,13 +166,16 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
   `npm run build`, `npm run preview`. Bun 1.4 is used for the Epimetheus scripts (`mem*`, `claim`,
   `live`, `release`) and tests; app packages use npm. `npm run dev` serves only the SPA; use
   `npx vercel dev` for local `/api/qris`.
-- **Styling.** Global CSS lives in `src/app.css`. Keep UI SDK imports in this order:
-  `@import "@ui-sdk/core/layer.css";` first, then `@import "tailwindcss";`, then
-  `@import "@ui-sdk/core/web.css" layer(components);`. Theme colors are Tailwind `@theme inline`
-  tokens backed by `light-dark()` in `:root`; both color schemes must stay legible. QRIS accent
-  comes from the API's `theme.color` via inline `--accent` on `.qr-themed`; derived tokens live on
-  that element. Do not use the dynamic accent for body text or focus rings (contrast is not
-  guaranteed); UI SDK focus/control tokens keep the accessible defaults.
+- **Styling.** Global CSS lives in `src/app.css` and follows the Hallmark **Dose** material
+  (warm paper, green-black ink, Schibsted Grotesk / Instrument Sans / DM Mono, translucent
+  plastic trays, one accent), with the Hallmark stamp + critique on the first two lines. Keep UI
+  SDK imports in this order: `@import "@ui-sdk/core/layer.css";` first, then
+  `@import "tailwindcss";`, then `@import "@ui-sdk/core/web.css" layer(components);`. Tokens are
+  declared in `:root` with `light-dark()`; both color schemes (Dose white and night) must stay
+  legible. QRIS accent comes from the API's `theme.color` via inline `--key-accent` on
+  `.qr-themed`; `.qr-themed` derives `--accent`, `--accent-deep`, and `--accent-ink`, and
+  `App.svelte` picks the readable ink per accent (`data-accent-ink`). Keep focus rings on
+  `--color-focus`; never put dynamic accent on body text.
 - **ENC entry point.** `api/qris.ts` decrypts the `Authorization: ENC ...` header exactly per
   `enc-authorization-decryption.md`: verify HMAC-SHA3-512 before AES-256-CBC, RSA-OAEP SHA-1,
   enforce the 300-second Asia/Jakarta (WIB, UTC+7) timestamp window, never log or return the
