@@ -90,6 +90,12 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
   `/api/qris`. This mirrors `E:\Rizki\daily_checkin`'s `initialize_auth` handshake, adapted to
   Vercel because static files take precedence over `vercel.json` rewrites. **Why:** browser
   navigation cannot attach a custom `Authorization` header to a static page. **Trap:** missing
-  middleware or `includeFiles` produces "Authorization not available"; never put the header in
-  URLs, never show/log raw headers or tokens (debug shows only meta state, scheme/length, API
-  status, and safe reason codes), and do not add wildcard CORS.
+  middleware or `includeFiles` leaves the shell without auth and shows the plain "Open from the
+  app" state; never put the header in URLs, never show/log raw headers or tokens (the hidden
+  developer panel shows only meta state, scheme/length, page path, API status/reason, theme color,
+  and auth date), and do not add wildcard CORS.
+- **Developer metadata is hidden behind a wordmark gesture.** Normal UI presents the user's QRIS
+  with no ENC, lookup, or developer details; hold the wordmark 700ms or tap it five times to
+  toggle a metadata panel. **Why:** the screen is for presenting a payment QR to a customer, not
+  for debugging the handshake. **Trap:** error copy stays plain; never expose raw headers, tokens,
+  or server secrets in the panel.

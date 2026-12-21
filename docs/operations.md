@@ -8,7 +8,7 @@ database, or touches production.
 
 Vite SPA in `src/` (production artifact `dist/`, gitignored, rebuildable) plus Node.js Vercel
 Functions at `api/entry.ts` (handshake HTML injection) and `api/qris.ts` (ENC decrypt + QRIS
-lookup), with `middleware.ts` rewriting `/` to `/api/entry` before static files. ENC crypto lives
+fetch), with `middleware.ts` rewriting `/` to `/api/entry` before static files. ENC crypto lives
 in `server/enc-auth.ts`; entry escaping in `server/entry.ts`. No database, server process, or
 runtime state. Vercel secrets are `X_API_EMAIL`, `X_API_KEY`, `ENC_DECRYPTION_KEYS`, and optional
 `X_MERCHANT_ID`; the upstream `X-Merchant-ID` is `X_MERCHANT_ID` when non-blank, otherwise the
@@ -30,8 +30,8 @@ Vercel auto-detects Vite, the `api/` directory, and root Routing Middleware:
    `daily-checkin-auth` meta (not the placeholder) with `Cache-Control: no-store`; call `/api/qris`
    with a valid header and verify `200`, expected theme color, and QR image; open the SPA through
    the handshake in a browser and check both schemes plus ~390px width with no console errors.
-   Opening `/` without a header serves the shell and shows the error card with safe debug details
-   instead of redirecting.
+   Opening `/` without a header serves the shell and shows the plain "Open from the app" error
+   card instead of redirecting; hold or tap the wordmark five times to reveal developer metadata.
 
 Environment variable changes require a redeploy/new deployment to take effect.
 
@@ -56,11 +56,12 @@ secret values in the team's secret store. The functions have no persistent runti
 
 The functions return no-store responses and log nothing sensitive; upstream failures surface as
 `502`, invalid/expired ENC headers as `401`, and missing/invalid server configuration as `500`,
-each with a safe `reason` code. The SPA error card shows meta state, header scheme/length, page
-path, API status, and reason—never raw header/token/secrets. Local proof:
+each with a safe `reason` code. Normal UI shows plain copy; the developer panel (unlocked by
+holding the wordmark or tapping it five times) shows meta state, header scheme/length, page path,
+API status/reason, theme color, and auth date—never raw header/token/secrets. Local proof:
 `bash scripts/check_gate.sh` green, `bun test tests` for ENC/API/entry behavior, and browser
-verification of the SPA debug state plus mocked `/api/qris`. There is no database or production
-telemetry.
+verification of the hidden developer gesture plus mocked `/api/qris` states. There is no database
+or production telemetry.
 
 Memory commands (`bun run memread`/`memwrite`) require `MEMORY_EMBED_*` in `.env`; without them they
 exit 1 by design.

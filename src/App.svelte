@@ -21,7 +21,6 @@
     title: string;
     message: string;
     retry: boolean;
-    debug: string[];
   }
 
   const AUTH_PLACEHOLDER = "__DAILY_CHECKIN_AUTH__";
@@ -30,6 +29,11 @@
   let data = $state<QrisView | null>(null);
   let failure = $state<LoadFailure | null>(null);
   let controller: AbortController | null = null;
+  let devMetaOpen = $state(false);
+  let debugLines = $state<string[]>([]);
+  let holdTimer: ReturnType<typeof setTimeout> | null = null;
+  let tapResetTimer: ReturnType<typeof setTimeout> | null = null;
+  let tapCount = 0;
 
   const accent = $derived(data?.theme.color ?? null);
   const pageStyle = $derived(accent ? `--key-accent: ${accent};` : undefined);
@@ -56,6 +60,61 @@
     return withPaper >= withInk ? "paper" : "ink";
   }
 
+  function clearHoldTimer(): void {
+    if (holdTimer !== null) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+  }
+
+  function clearTapReset(): void {
+    if (tapResetTimer !== null) {
+      clearTimeout(tapResetTimer);
+      tapResetTimer = null;
+    }
+  }
+
+  function toggleDevMeta(): void {
+    devMetaOpen = !devMetaOpen;
+  }
+
+  function isWordmarkTarget(target: EventTarget | null): boolean {
+    return target instanceof Element && target.closest(".wordmark") !== null;
+  }
+
+  function handleWindowPointerDown(event: PointerEvent): void {
+    if (!isWordmarkTarget(event.target)) return;
+    clearHoldTimer();
+    holdTimer = setTimeout(() => {
+      holdTimer = null;
+      toggleDevMeta();
+    }, 700);
+  }
+
+  function handleWindowPointerUp(event: PointerEvent): void {
+    if (!isWordmarkTarget(event.target) || holdTimer === null) return;
+    clearHoldTimer();
+    tapCount += 1;
+    clearTapReset();
+    if (tapCount >= 5) {
+      tapCount = 0;
+      toggleDevMeta();
+      return;
+    }
+    tapResetTimer = setTimeout(() => {
+      tapCount = 0;
+      tapResetTimer = null;
+    }, 2000);
+  }
+
+  function handleWindowPointerCancel(): void {
+    clearHoldTimer();
+  }
+
+  function handleWindowContextMenu(event: MouseEvent): void {
+    if (isWordmarkTarget(event.target)) event.preventDefault();
+  }
+
   function inspectAuthMeta(): { authorization: string; debug: string } {
     const meta = document.querySelector<HTMLMetaElement>(
       'meta[name="daily-checkin-auth"]',
@@ -80,13 +139,8 @@
     };
   }
 
-  function fail(
-    title: string,
-    message: string,
-    retry: boolean,
-    debug: string[],
-  ): LoadFailure {
-    return { title, message, retry, debug };
+  function fail(title: string, message: string, retry: boolean): LoadFailure {
+    return { title, message, retry };
   }
 
   function isQrisView(value: unknown): value is QrisView {
@@ -127,12 +181,12 @@
       inspected.debug,
       `page path: ${window.location.pathname}`,
     ];
+    debugLines = baseDebug;
     if (!authorization) {
       failure = fail(
-        "Authorization not available",
-        "This page was served without an injected ENC authorization. Open / from the parent app with an Authorization: ENC ... header; on Vercel, middleware.ts rewrites / to api/entry.ts, which injects the header into the meta tag.",
+        "Open from the app",
+        "This QRIS needs to be opened from your merchant app. Reopen it there and try again.",
         false,
-        baseDebug,
       );
       phase = "error";
       controller = null;
@@ -166,31 +220,28 @@
         } catch {
           // The response body is optional diagnostics.
         }
-        const debug = [
+        debugLines = [
           ...baseDebug,
           `api status: ${response.status}`,
           `api reason: ${reason}`,
         ];
         if (response.status === 401) {
           failure = fail(
-            "Authorization not accepted",
-            "The ENC header could not be verified or has expired. Re-run the handshake and try again.",
+            "Session expired",
+            "Reopen this QRIS from your merchant app and try again.",
             true,
-            debug,
           );
         } else if (response.status === 500) {
           failure = fail(
-            "Service not configured",
-            "The QRIS function is missing or has invalid server secrets. Check the Vercel environment variables.",
+            "QRIS unavailable",
+            "This QRIS cannot be displayed right now. Try again later.",
             false,
-            debug,
           );
         } else {
           failure = fail(
-            "QRIS lookup unavailable",
-            "The upstream QRIS service did not return a usable result. Try again in a moment.",
+            "QRIS unavailable",
+            "This QRIS could not be refreshed. Try again in a moment.",
             true,
-            debug,
           );
         }
         phase = "error";
@@ -200,11 +251,15 @@
       const payload: unknown = await response.json();
       if (current.signal.aborted) return;
       if (!isQrisView(payload)) {
+        debugLines = [
+          ...baseDebug,
+          "api status: 200",
+          "response shape: invalid",
+        ];
         failure = fail(
-          "Unexpected response",
-          "The QRIS function returned data this page cannot display.",
+          "QRIS unavailable",
+          "This QRIS could not be displayed. Try again in a moment.",
           true,
-          [...baseDebug, "api status: 200", "response shape: invalid"],
         );
         phase = "error";
         return;
@@ -212,13 +267,19 @@
 
       data = payload;
       phase = "ready";
+      debugLines = [
+        ...baseDebug,
+        "api status: 200",
+        `theme color: ${payload.theme.color}`,
+        `auth date: ${payload.date} WIB`,
+      ];
     } catch {
       if (current.signal.aborted) return;
+      debugLines = [...baseDebug, "api status: network error"];
       failure = fail(
-        "Could not load QRIS",
-        "Check the connection and try again.",
+        "Connection problem",
+        "Check your connection and try again.",
         true,
-        [...baseDebug, "api status: network error"],
       );
       phase = "error";
     } finally {
@@ -229,8 +290,19 @@
   onMount(() => {
     void load();
   });
-  onDestroy(() => controller?.abort());
+  onDestroy(() => {
+    controller?.abort();
+    clearHoldTimer();
+    clearTapReset();
+  });
 </script>
+
+<svelte:window
+  onpointerdown={handleWindowPointerDown}
+  onpointerup={handleWindowPointerUp}
+  onpointercancel={handleWindowPointerCancel}
+  oncontextmenu={handleWindowContextMenu}
+/>
 
 <div
   class="qr-themed app-shell"
@@ -242,13 +314,13 @@
   <div class="app-frame">
     <header class="app-header">
       <span class="wordmark">QRIS</span>
-      <span class="header-note">Merchant payment display</span>
+      <span class="header-note">Present to pay</span>
     </header>
 
     <main class="app-main">
       {#if phase === "loading"}
         <section class="note-sheet" aria-busy="true" aria-live="polite">
-          <h1 class="note-title">Loading QRIS</h1>
+          <h1 class="note-title">Preparing your QRIS</h1>
           <div class="loading-body" aria-hidden="true">
             <div class="loading-image"></div>
             <div class="loading-line"></div>
@@ -259,15 +331,11 @@
         <section class="note-sheet" role="alert">
           <h1 class="note-title">{failure.title}</h1>
           <p class="note-copy">{failure.message}</p>
-          <details open class="debug-panel">
-            <summary>Debug details</summary>
-            <pre>{failure.debug.join("\n")}</pre>
-          </details>
           {#if failure.retry}
             <div class="note-actions">
               <Button
                 onclick={load}
-                pendingAnnouncement="Loading QRIS"
+                pendingAnnouncement="Preparing your QRIS"
                 class="dose-button"
               >
                 Try again
@@ -309,10 +377,6 @@
               <dt>Reseller code</dt>
               <dd>{data.reseller_code}</dd>
             </div>
-            <div class="detail-row">
-              <dt>Verified</dt>
-              <dd>{data.date} WIB</dd>
-            </div>
           </dl>
 
           <div class="sheet-actions">
@@ -327,5 +391,17 @@
         </article>
       {/if}
     </main>
+
+    {#if devMetaOpen}
+      <aside class="developer-meta" aria-label="Developer metadata">
+        <div class="developer-meta-head">
+          <h2 class="developer-meta-title">Developer metadata</h2>
+          <span class="developer-meta-hint">
+            Hold the wordmark or tap it five times to hide
+          </span>
+        </div>
+        <pre>{debugLines.length > 0 ? debugLines.join("\n") : "No developer metadata yet."}</pre>
+      </aside>
+    {/if}
   </div>
 </div>

@@ -17,16 +17,15 @@ with Node.js Vercel Functions at `/api/entry` and `/api/qris`.
    `X_MERCHANT_ID` env var when non-blank):
    `https://portalmitra.akunqu.com/api/plugins/qris/corporate?user=APPS0119`.
 5. The function returns a whitelisted result plus `theme.color` for the matched decryption key;
-   the Svelte card uses that color for its accent bar, border, pill, and glow.
+   the Svelte card uses that color for its status stamp and primary action.
 
 A caller can also invoke `GET /api/qris` directly with the `Authorization` header; no browser
 navigation can attach that header on its own.
 
-## Authorization debug
+## Developer metadata
 
-When `/` is opened without the handshake (for example `npm run dev`, `npm run preview`, or a plain
-browser visit), `/api/entry` serves the shell with the placeholder still in place. The error card
-shows safe debug details:
+The normal screen only presents the user's QRIS. Developer metadata is hidden behind a gesture:
+hold the QRIS wordmark for 700ms, or tap it five times quickly. It shows:
 
 - meta tag state: `missing`, `empty`, `placeholder (handshake did not run)`, or `present` with the
   scheme and header length (never the raw header or payload);
@@ -34,7 +33,12 @@ shows safe debug details:
 - `/api/qris` HTTP status and a safe `reason` code such as `malformed_header`, `key_mismatch`,
   `decrypt_failed`, `invalid_payload`, `stale_authorization`, `missing_upstream_credentials`,
   `encryption_keys_missing`, `encryption_keys_invalid`, `brand_secret_invalid`, or
-  `upstream_failed`.
+  `upstream_failed`;
+- theme color and auth date on success.
+
+When `/` is opened without the handshake (for example `npm run dev`, `npm run preview`, or a plain
+browser visit), `/api/entry` serves the shell with the placeholder still in place. The screen shows
+plain "Open from the app" copy; unlock developer metadata with the wordmark gesture to inspect why.
 
 `vercel.json` includes `dist/index.html` in the `api/entry` function bundle so the handshake can
 read the built shell at runtime.
@@ -57,7 +61,7 @@ when it is blank), the function sends the decrypted `payload.idmember` as the up
 
 The function returns `Cache-Control: no-store`. The decrypted `token` and upstream extra fields
 are not returned. Errors are generic plus a safe `reason` code: `401` invalid/expired header, `500`
-server configuration, `502` upstream lookup failure, `405` non-GET.
+server configuration, `502` upstream request failure, `405` non-GET.
 
 ## Scripts
 

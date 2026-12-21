@@ -190,18 +190,20 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
   rewrites root to `api/entry.ts`, which escapes/injects it into the
   `<meta name="daily-checkin-auth">` placeholder (`__DAILY_CHECKIN_AUTH__`) with `no-store`.
   `src/App.svelte` treats missing/placeholder as absent, reads the meta and calls same-origin
-  `/api/qris`; never put auth in URLs. Never show/log the raw header or token: error debug shows
-  only meta state, scheme/length, page path, API status, and safe reason codes. Show
-  loading/error/retry/success states with the QRIS image; use UI SDK `Button` for actions.
-- **UI SDK.** Build interfaces from UI SDK parts (`Tabs`, `Select`, `Field`, `Input`, `Switch`,
-  `Button`, `Dialog`, `Toast`, …), not hand-rolled ARIA widgets. Before using ui-sdk, follow the
-  `ui-sdk` skill and read `node_modules/@ui-sdk/svelte/docs/llms.txt`. To build a new component,
-  also search `node_modules/@ui-sdk/svelte/docs/core.md` by heading, and read `rendering.md` next to
-  it. Style parts through Tailwind utilities, `data-slot`, and state attributes.
+  `/api/qris`; never put auth in URLs. Normal UI presents the user's QRIS and shows no ENC,
+  lookup, or developer metadata; error copy is plain and the hidden developer panel (meta state,
+  scheme/length, page path, API status/reason, theme color, auth date) unlocks by holding the
+  wordmark or tapping it five times, never showing raw header/token. Show loading/error/retry/
+  success states with the QRIS image; use UI SDK `Button` for actions.
+- **UI SDK.** Use UI SDK parts instead of hand-rolled ARIA widgets (currently `Button` for retry
+  and image-link actions). Before using ui-sdk, follow the `ui-sdk` skill and read
+  `node_modules/@ui-sdk/svelte/docs/llms.txt`; style parts through `data-slot`, state attributes,
+  and class hooks. Never replace the image-link `render` snippet with a plain anchor.
 - **UI verification.** A visible UI change is verified in a real browser: both color schemes, a
   desktop width and ~390px mobile with no horizontal overflow, and an empty console error list.
-  Verify the missing-auth debug state and seeded meta-tag auth path against a mocked `/api/qris`
-  when real secrets are absent. Run `bun test tests` for ENC/API/entry behavior.
+  Verify the plain missing-auth error state, the hidden developer metadata gesture, and the seeded
+  meta-tag auth path against a mocked `/api/qris` when real secrets are absent. Run
+  `bun test tests` for ENC/API/entry behavior.
 - **Memory configuration.** `.env` is untracked; copy `.env.example` and set `MEMORY_EMBED_*`
   (endpoint, model, API key) before using `bun run memread`/`memwrite`. Without a model every memory
   command exits 1 — a setup error, not an empty store.
