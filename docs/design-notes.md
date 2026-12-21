@@ -94,8 +94,14 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
   app" state; never put the header in URLs, never show/log raw headers or tokens (the hidden
   developer panel shows only meta state, scheme/length, page path, API status/reason, theme color,
   and auth date), and do not add wildcard CORS.
-- **Developer metadata is hidden behind a wordmark gesture.** Normal UI presents the user's QRIS
-  with no ENC, lookup, or developer details; hold the wordmark 700ms or tap it five times to
-  toggle a metadata panel. **Why:** the screen is for presenting a payment QR to a customer, not
-  for debugging the handshake. **Trap:** error copy stays plain; never expose raw headers, tokens,
-  or server secrets in the panel.
+ - **Developer metadata is hidden behind a wordmark gesture.** Normal UI presents the user's QRIS
+   with no ENC, lookup, or developer details; hold the wordmark 700ms or tap it five times to
+   toggle a metadata panel. **Why:** the screen is for presenting a payment QR to a customer, not
+   for debugging the handshake. **Trap:** error copy stays plain; never expose raw headers, tokens,
+   or server secrets in the panel.
+- **Auth failures are treated as "Not registered yet".** Missing/placeholder authorization and
+   `/api/qris` `401` responses show a registration state whose **Register for QRIS** button opens
+   `https://portalmitra.akunqu.com/api/qris-pendaftaran/c9411d6beac6b676955c6e92f25405840afe/?newbrowser=ok`
+   in a new tab. **Why:** an unauthenticated visitor is a registration lead, not an error to
+   debug. **Trap:** keep the real reason (`key_mismatch`, `stale_authorization`, etc.) in hidden
+   developer metadata; do not expose auth failure details in the customer copy.

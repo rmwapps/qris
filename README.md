@@ -38,7 +38,15 @@ hold the QRIS wordmark for 700ms, or tap it five times quickly. It shows:
 
 When `/` is opened without the handshake (for example `npm run dev`, `npm run preview`, or a plain
 browser visit), `/api/entry` serves the shell with the placeholder still in place. The screen shows
-plain "Open from the app" copy; unlock developer metadata with the wordmark gesture to inspect why.
+the plain "Not registered yet" state; unlock developer metadata with the wordmark gesture to
+inspect why.
+
+## Registration
+
+Missing authorization or a `401` from `/api/qris` is treated as an unregistered account. The screen
+shows "Not registered yet" with a **Register for QRIS** button that opens
+`https://portalmitra.akunqu.com/api/qris-pendaftaran/c9411d6beac6b676955c6e92f25405840afe/?newbrowser=ok`
+in a new tab. The actual auth failure reason stays in the hidden developer metadata panel.
 
 `vercel.json` includes `dist/index.html` in the `api/entry` function bundle so the handshake can
 read the built shell at runtime.

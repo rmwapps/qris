@@ -20,10 +20,12 @@
   interface LoadFailure {
     title: string;
     message: string;
-    retry: boolean;
+    action: "retry" | "register" | null;
   }
 
   const AUTH_PLACEHOLDER = "__DAILY_CHECKIN_AUTH__";
+  const REGISTER_URL =
+    "https://portalmitra.akunqu.com/api/qris-pendaftaran/c9411d6beac6b676955c6e92f25405840afe/?newbrowser=ok";
 
   let phase = $state<"loading" | "ready" | "error">("loading");
   let data = $state<QrisView | null>(null);
@@ -139,8 +141,12 @@
     };
   }
 
-  function fail(title: string, message: string, retry: boolean): LoadFailure {
-    return { title, message, retry };
+  function fail(
+    title: string,
+    message: string,
+    action: LoadFailure["action"],
+  ): LoadFailure {
+    return { title, message, action };
   }
 
   function isQrisView(value: unknown): value is QrisView {
@@ -184,9 +190,9 @@
     debugLines = baseDebug;
     if (!authorization) {
       failure = fail(
-        "Open from the app",
-        "This QRIS needs to be opened from your merchant app. Reopen it there and try again.",
-        false,
+        "Not registered yet",
+        "This account is not registered for QRIS yet. Register first, then reopen this page to present your QRIS.",
+        "register",
       );
       phase = "error";
       controller = null;
@@ -227,21 +233,21 @@
         ];
         if (response.status === 401) {
           failure = fail(
-            "Session expired",
-            "Reopen this QRIS from your merchant app and try again.",
-            true,
+            "Not registered yet",
+            "This account is not registered for QRIS yet. Register first, then reopen this page to present your QRIS.",
+            "register",
           );
         } else if (response.status === 500) {
           failure = fail(
             "QRIS unavailable",
             "This QRIS cannot be displayed right now. Try again later.",
-            false,
+            null,
           );
         } else {
           failure = fail(
             "QRIS unavailable",
             "This QRIS could not be refreshed. Try again in a moment.",
-            true,
+            "retry",
           );
         }
         phase = "error";
@@ -259,7 +265,7 @@
         failure = fail(
           "QRIS unavailable",
           "This QRIS could not be displayed. Try again in a moment.",
-          true,
+          "retry",
         );
         phase = "error";
         return;
@@ -279,7 +285,7 @@
       failure = fail(
         "Connection problem",
         "Check your connection and try again.",
-        true,
+        "retry",
       );
       phase = "error";
     } finally {
@@ -331,7 +337,7 @@
         <section class="note-sheet" role="alert">
           <h1 class="note-title">{failure.title}</h1>
           <p class="note-copy">{failure.message}</p>
-          {#if failure.retry}
+          {#if failure.action === "retry"}
             <div class="note-actions">
               <Button
                 onclick={load}
@@ -339,6 +345,22 @@
                 class="dose-button"
               >
                 Try again
+              </Button>
+            </div>
+          {:else if failure.action === "register"}
+            <div class="note-actions">
+              <Button class="dose-button">
+                {#snippet render({ props })}
+                  <a
+                    {...props}
+                    href={REGISTER_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Register for QRIS (opens in a new tab)"
+                  >
+                    Register for QRIS
+                  </a>
+                {/snippet}
               </Button>
             </div>
           {/if}
