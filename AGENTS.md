@@ -159,8 +159,9 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
 
 - **Stack.** Vite 8, Svelte 5 (runes mode only: `$state`, `$derived`, `$props`), TypeScript,
   Tailwind CSS v4 via `@tailwindcss/vite`, and UI SDK (`@ui-sdk/svelte` + `@ui-sdk/core`, beta).
-  `src/App.svelte` is the QRIS display; `api/qris.ts` is a Node.js Vercel Function
-  (`GET /api/qris`) importing pure ENC crypto from `server/enc-auth.ts`. No database or state.
+  `src/App.svelte` is the QRIS display; `api/entry.ts` injects the handshake meta into the built
+  shell via `middleware.ts` on `/`, and `api/qris.ts` (`GET /api/qris`) imports pure ENC crypto
+  from `server/enc-auth.ts`. No database or state.
 - **Commands.** `npm run dev`, `npm run check` (svelte-check + tsc, includes `api/` and `server/`),
   `npm run build`, `npm run preview`. Bun 1.4 is used for the Epimetheus scripts (`mem*`, `claim`,
   `live`, `release`) and tests; app packages use npm. `npm run dev` serves only the SPA; use
@@ -181,10 +182,13 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
   (`ENC_DECRYPTION_KEYS` is comma-separated `<6-hex-color><strict-base64-secret>`; first HMAC
   match wins). Responses are `Cache-Control: no-store`; expose only whitelisted result fields,
   reseller code, date, and theme color.
-- **SPA auth + UI.** `src/App.svelte` reads the handshake's
-  `<meta name="daily-checkin-auth" content="ENC ...">` and calls same-origin `/api/qris`; never put
-  auth in URLs. Show loading, error/retry, and success states with the QRIS image; use UI SDK
-  `Button` for actions and semantic markup for display.
+- **SPA auth + UI.** Parent navigation to `/` carries `Authorization: ENC ...`; `middleware.ts`
+  rewrites root to `api/entry.ts`, which escapes/injects it into the
+  `<meta name="daily-checkin-auth">` placeholder (`__DAILY_CHECKIN_AUTH__`) with `no-store`.
+  `src/App.svelte` treats missing/placeholder as absent, reads the meta and calls same-origin
+  `/api/qris`; never put auth in URLs. Never show/log the raw header or token: error debug shows
+  only meta state, scheme/length, page path, API status, and safe reason codes. Show
+  loading/error/retry/success states with the QRIS image; use UI SDK `Button` for actions.
 - **UI SDK.** Build interfaces from UI SDK parts (`Tabs`, `Select`, `Field`, `Input`, `Switch`,
   `Button`, `Dialog`, `Toast`, …), not hand-rolled ARIA widgets. Before using ui-sdk, follow the
   `ui-sdk` skill and read `node_modules/@ui-sdk/svelte/docs/llms.txt`. To build a new component,
@@ -192,8 +196,8 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
   it. Style parts through Tailwind utilities, `data-slot`, and state attributes.
 - **UI verification.** A visible UI change is verified in a real browser: both color schemes, a
   desktop width and ~390px mobile with no horizontal overflow, and an empty console error list.
-  Verify the seeded meta-tag auth path against a mocked `/api/qris` when real secrets are absent.
-  Run `bun test tests` for ENC/API behavior.
+  Verify the missing-auth debug state and seeded meta-tag auth path against a mocked `/api/qris`
+  when real secrets are absent. Run `bun test tests` for ENC/API/entry behavior.
 - **Memory configuration.** `.env` is untracked; copy `.env.example` and set `MEMORY_EMBED_*`
   (endpoint, model, API key) before using `bun run memread`/`memwrite`. Without a model every memory
   command exits 1 — a setup error, not an empty store.

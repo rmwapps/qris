@@ -21,7 +21,10 @@
     title: string;
     message: string;
     retry: boolean;
+    debug: string[];
   }
+
+  const AUTH_PLACEHOLDER = "__DAILY_CHECKIN_AUTH__";
 
   let phase = $state<"loading" | "ready" | "error">("loading");
   let data = $state<QrisView | null>(null);
@@ -36,6 +39,39 @@
       ? `QRIS ${data.result.merchant} untuk ${data.result.nama}`
       : "QRIS code",
   );
+
+  function inspectAuthMeta(): { authorization: string; debug: string } {
+    const meta = document.querySelector<HTMLMetaElement>(
+      'meta[name="daily-checkin-auth"]',
+    );
+    if (!meta) {
+      return { authorization: "", debug: "meta tag: missing" };
+    }
+    const raw = meta.content.trim();
+    if (!raw) {
+      return { authorization: "", debug: "meta tag: empty" };
+    }
+    if (raw === AUTH_PLACEHOLDER) {
+      return {
+        authorization: "",
+        debug: "meta tag: placeholder (handshake did not run)",
+      };
+    }
+    const scheme = raw.startsWith("ENC ") ? "ENC scheme" : "unexpected scheme";
+    return {
+      authorization: raw,
+      debug: `meta tag: present (${scheme}, ${raw.length} chars)`,
+    };
+  }
+
+  function fail(
+    title: string,
+    message: string,
+    retry: boolean,
+    debug: string[],
+  ): LoadFailure {
+    return { title, message, retry, debug };
+  }
 
   function isQrisView(value: unknown): value is QrisView {
     if (typeof value !== "object" || value === null) return false;
@@ -69,16 +105,19 @@
     failure = null;
     data = null;
 
-    const authorization = document
-      .querySelector<HTMLMetaElement>('meta[name="daily-checkin-auth"]')
-      ?.content.trim();
+    const inspected = inspectAuthMeta();
+    const authorization = inspected.authorization;
+    const baseDebug = [
+      inspected.debug,
+      `page path: ${window.location.pathname}`,
+    ];
     if (!authorization) {
-      failure = {
-        title: "Authorization not available",
-        message:
-          "Open this page through the handshake that injects the ENC authorization meta tag.",
-        retry: false,
-      };
+      failure = fail(
+        "Authorization not available",
+        "This page was served without an injected ENC authorization. Open / from the parent app with an Authorization: ENC ... header; on Vercel, middleware.ts rewrites / to api/entry.ts, which injects the header into the meta tag.",
+        false,
+        baseDebug,
+      );
       phase = "error";
       controller = null;
       return;
@@ -96,27 +135,47 @@
       if (current.signal.aborted) return;
 
       if (!response.ok) {
+        let reason = "unknown";
+        try {
+          const errorBody: unknown = await response.json();
+          if (typeof errorBody === "object" && errorBody !== null) {
+            const candidate = (errorBody as Record<string, unknown>).reason;
+            if (
+              typeof candidate === "string" &&
+              /^[a-z0-9_]+$/.test(candidate)
+            ) {
+              reason = candidate;
+            }
+          }
+        } catch {
+          // The response body is optional diagnostics.
+        }
+        const debug = [
+          ...baseDebug,
+          `api status: ${response.status}`,
+          `api reason: ${reason}`,
+        ];
         if (response.status === 401) {
-          failure = {
-            title: "Authorization not accepted",
-            message:
-              "The ENC header could not be verified or has expired. Re-run the handshake and try again.",
-            retry: true,
-          };
+          failure = fail(
+            "Authorization not accepted",
+            "The ENC header could not be verified or has expired. Re-run the handshake and try again.",
+            true,
+            debug,
+          );
         } else if (response.status === 500) {
-          failure = {
-            title: "Service not configured",
-            message:
-              "The QRIS function is missing its server secrets. Check the Vercel environment variables.",
-            retry: false,
-          };
+          failure = fail(
+            "Service not configured",
+            "The QRIS function is missing or has invalid server secrets. Check the Vercel environment variables.",
+            false,
+            debug,
+          );
         } else {
-          failure = {
-            title: "QRIS lookup unavailable",
-            message:
-              "The upstream QRIS service did not return a usable result. Try again in a moment.",
-            retry: true,
-          };
+          failure = fail(
+            "QRIS lookup unavailable",
+            "The upstream QRIS service did not return a usable result. Try again in a moment.",
+            true,
+            debug,
+          );
         }
         phase = "error";
         return;
@@ -125,11 +184,12 @@
       const payload: unknown = await response.json();
       if (current.signal.aborted) return;
       if (!isQrisView(payload)) {
-        failure = {
-          title: "Unexpected response",
-          message: "The QRIS function returned data this page cannot display.",
-          retry: true,
-        };
+        failure = fail(
+          "Unexpected response",
+          "The QRIS function returned data this page cannot display.",
+          true,
+          [...baseDebug, "api status: 200", "response shape: invalid"],
+        );
         phase = "error";
         return;
       }
@@ -138,11 +198,12 @@
       phase = "ready";
     } catch {
       if (current.signal.aborted) return;
-      failure = {
-        title: "Could not load QRIS",
-        message: "Check the connection and try again.",
-        retry: true,
-      };
+      failure = fail(
+        "Could not load QRIS",
+        "Check the connection and try again.",
+        true,
+        [...baseDebug, "api status: network error"],
+      );
       phase = "error";
     } finally {
       if (controller === current) controller = null;
@@ -265,6 +326,19 @@
           <p class="mt-2 text-sm leading-6 text-ink-muted">
             {failure.message}
           </p>
+          <details
+            open
+            class="mt-4 rounded-2xl border border-line bg-panel-strong/60 p-3.5 text-xs"
+          >
+            <summary
+              class="cursor-pointer select-none font-semibold text-ink"
+            >
+              Debug details
+            </summary>
+            <pre
+              class="mt-3 whitespace-pre-wrap break-words font-mono text-[11px] leading-5 text-ink-muted"
+            >{failure.debug.join("\n")}</pre>
+          </details>
           {#if failure.retry}
             <div class="mt-6">
               <Button

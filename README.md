@@ -1,23 +1,43 @@
 # QRIS URL — ENC entry point on Vercel Functions
 
 Vite + Svelte 5 (runes) + Tailwind CSS v4 + [UI SDK](https://github.com/vercel-labs/ui),
-with a Node.js Vercel Function at `/api/qris`.
+with Node.js Vercel Functions at `/api/entry` and `/api/qris`.
 
 ## Flow
 
-1. The parent handshake injects the full ENC authorization header into
-   `<meta name="daily-checkin-auth" content="ENC Key=... Signature=...">` (the protocol is in
-   [`enc-authorization-decryption.md`](./enc-authorization-decryption.md)).
-2. `src/App.svelte` reads that meta tag and calls `GET /api/qris` with the header.
-3. `api/qris.ts` decrypts the header with the configured brand secrets, extracts
+1. The parent navigates to `/` with `Authorization: ENC Key=... Signature=...` (the protocol is
+   in [`enc-authorization-decryption.md`](./enc-authorization-decryption.md)).
+2. `middleware.ts` rewrites `/` to `/api/entry` before static files are served (static files take
+   precedence over `vercel.json` rewrites). `api/entry.ts` HTML-escapes the header and injects it
+   into `<meta name="daily-checkin-auth">` in `dist/index.html`, replacing
+   `__DAILY_CHECKIN_AUTH__`, then returns the shell with `Cache-Control: no-store`.
+3. `src/App.svelte` reads that meta tag and calls `GET /api/qris` with the header.
+4. `api/qris.ts` decrypts the header with the configured brand secrets, extracts
    `payload.idmember`, and sends it upstream as `X-Merchant-ID` (or uses the optional
    `X_MERCHANT_ID` env var when non-blank):
    `https://portalmitra.akunqu.com/api/plugins/qris/corporate?user=APPS0119`.
-4. The function returns a whitelisted result plus `theme.color` for the matched decryption key;
+5. The function returns a whitelisted result plus `theme.color` for the matched decryption key;
    the Svelte card uses that color for its accent bar, border, pill, and glow.
 
 A caller can also invoke `GET /api/qris` directly with the `Authorization` header; no browser
 navigation can attach that header on its own.
+
+## Authorization debug
+
+When `/` is opened without the handshake (for example `npm run dev`, `npm run preview`, or a plain
+browser visit), `/api/entry` serves the shell with the placeholder still in place. The error card
+shows safe debug details:
+
+- meta tag state: `missing`, `empty`, `placeholder (handshake did not run)`, or `present` with the
+  scheme and header length (never the raw header or payload);
+- page path;
+- `/api/qris` HTTP status and a safe `reason` code such as `malformed_header`, `key_mismatch`,
+  `decrypt_failed`, `invalid_payload`, `stale_authorization`, `missing_upstream_credentials`,
+  `encryption_keys_missing`, `encryption_keys_invalid`, `brand_secret_invalid`, or
+  `upstream_failed`.
+
+`vercel.json` includes `dist/index.html` in the `api/entry` function bundle so the handshake can
+read the built shell at runtime.
 
 ## Vercel secrets
 
@@ -36,27 +56,29 @@ when it is blank), the function sends the decrypted `payload.idmember` as the up
 `.env`.
 
 The function returns `Cache-Control: no-store`. The decrypted `token` and upstream extra fields
-are not returned. Errors are generic: `401` invalid/expired header, `500` server configuration,
-`502` upstream lookup failure, `405` non-GET.
+are not returned. Errors are generic plus a safe `reason` code: `401` invalid/expired header, `500`
+server configuration, `502` upstream lookup failure, `405` non-GET.
 
 ## Scripts
 
 ```bash
 npm install
 npm run dev        # SPA only; /api/qris needs Vercel CLI or a deployment
-npm run check      # svelte-check + tsc (includes api/ and server/)
+npm run check      # svelte-check + tsc (includes api/, server/, middleware)
 npm run build
 npm run preview
 bash scripts/check_gate.sh
 ```
 
-For full-stack local development with `/api/qris`, run `npx vercel dev` (requires Vercel CLI login)
-and provide the secrets through `vercel env pull` / `.env.local`.
+For full-stack local development with root middleware and `/api/entry` + `/api/qris`, run
+`npx vercel dev` (requires Vercel CLI login) and provide the secrets through `vercel env pull` /
+`.env.local`.
 
 ## Tests
 
 `bun test tests` exercises the ENC parser/decryption, multi-key theme selection, header freshness,
-and the Vercel handler against a mocked upstream. The gate also runs the Epimetheus loop tests.
+entry HTML injection/middleware rewrite, and the Vercel handler against a mocked upstream. The
+gate also runs the Epimetheus loop tests.
 
 ## Limits
 
@@ -66,3 +88,5 @@ and the Vercel handler against a mocked upstream. The gate also runs the Epimeth
   allowlist before exposing it cross-origin.
 - No state, database, or cross-request cache; upstream timeout is 8 seconds.
 - The timestamp in the ENC payload is interpreted as UTC and must be within 300 seconds.
+- `npm run dev` / `npm run preview` serve the static shell only; root middleware and `/api/entry`
+  run on Vercel or `npx vercel dev`.

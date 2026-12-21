@@ -118,7 +118,7 @@ export default {
     if (request.method !== "GET") {
       return jsonResponse(
         405,
-        { error: "method not allowed" },
+        { error: "method not allowed", reason: "method_not_allowed" },
         { Allow: "GET" },
       );
     }
@@ -128,11 +128,17 @@ export default {
     let secrets;
     try {
       if (!email || !apiKey) {
-        throw new ConfigError("missing upstream credentials");
+        throw new ConfigError(
+          "missing upstream credentials",
+          "missing_upstream_credentials",
+        );
       }
       secrets = parseConfiguredSecrets(process.env.ENC_DECRYPTION_KEYS);
-    } catch {
-      return jsonResponse(500, { error: "server is not configured" });
+    } catch (error) {
+      return jsonResponse(500, {
+        error: "server is not configured",
+        reason: error instanceof ConfigError ? error.code : "config_invalid",
+      });
     }
 
     let authorized;
@@ -143,9 +149,15 @@ export default {
       );
     } catch (error) {
       if (error instanceof AuthError) {
-        return jsonResponse(401, { error: "unauthorized" });
+        return jsonResponse(401, {
+          error: "unauthorized",
+          reason: error.code,
+        });
       }
-      return jsonResponse(500, { error: "server is not configured" });
+      return jsonResponse(500, {
+        error: "server is not configured",
+        reason: "auth_unavailable",
+      });
     }
 
     let result: QrisResult;
@@ -155,7 +167,10 @@ export default {
         process.env.X_MERCHANT_ID?.trim() || authorized.payload.idmember;
       result = await lookupQris(merchantId, email, apiKey);
     } catch {
-      return jsonResponse(502, { error: "qr lookup failed" });
+      return jsonResponse(502, {
+        error: "qr lookup failed",
+        reason: "upstream_failed",
+      });
     }
 
     return jsonResponse(200, {

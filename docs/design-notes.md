@@ -64,8 +64,14 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
    should visually identify which key authenticated it. **Trap:** computing derived tokens on
    `:root` ignores the per-request override; and never use the dynamic accent for text or the
    focus ring because arbitrary hex colors can fail 3:1/4.5:1 contrast.
-- **SPA auth arrives through `<meta name="daily-checkin-auth">`.** The handshake injects the full
-   ENC header; `src/App.svelte` reads it on load and replays it to same-origin `/api/qris`. **Why:**
-   browser navigation cannot attach a custom `Authorization` header to a static page. **Trap:**
-   putting the header in the URL leaks it into logs/history; keep it out of query strings and do
-   not add wildcard CORS.
+- **SPA auth arrives through `<meta name="daily-checkin-auth">`.** `index.html` ships a
+  `__DAILY_CHECKIN_AUTH__` placeholder. Parent navigation to `/` carries the ENC header; Vercel
+  root Routing Middleware (`middleware.ts`) rewrites `/` to `api/entry.ts`, which escapes the
+  header into the meta tag and serves the built shell (`vercel.json` includes `dist/index.html`).
+  `src/App.svelte` treats missing/placeholder as absent and replays the header to same-origin
+  `/api/qris`. This mirrors `E:\Rizki\daily_checkin`'s `initialize_auth` handshake, adapted to
+  Vercel because static files take precedence over `vercel.json` rewrites. **Why:** browser
+  navigation cannot attach a custom `Authorization` header to a static page. **Trap:** missing
+  middleware or `includeFiles` produces "Authorization not available"; never put the header in
+  URLs, never show/log raw headers or tokens (debug shows only meta state, scheme/length, API
+  status, and safe reason codes), and do not add wildcard CORS.

@@ -14,8 +14,25 @@ const AES_KEY_BYTES = 32;
 const MAX_AUTH_AGE_SECONDS = 300;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
-export class ConfigError extends Error {}
-export class AuthError extends Error {}
+export class ConfigError extends Error {
+  readonly code: string;
+
+  constructor(message: string, code: string = "config_invalid") {
+    super(message);
+    this.name = "ConfigError";
+    this.code = code;
+  }
+}
+
+export class AuthError extends Error {
+  readonly code: string;
+
+  constructor(message: string, code: string = "invalid_authorization") {
+    super(message);
+    this.name = "AuthError";
+    this.code = code;
+  }
+}
 
 export interface ConfiguredSecret {
   color: string;
@@ -71,7 +88,10 @@ export function parseConfiguredSecrets(
   raw: string | undefined,
 ): ConfiguredSecret[] {
   if (!raw || !raw.trim()) {
-    throw new ConfigError("ENC_DECRYPTION_KEYS is not set");
+    throw new ConfigError(
+      "ENC_DECRYPTION_KEYS is not set",
+      "encryption_keys_missing",
+    );
   }
 
   const secrets: ConfiguredSecret[] = [];
@@ -79,23 +99,29 @@ export function parseConfiguredSecrets(
     const trimmed = entry.trim();
     const match = /^([0-9a-fA-F]{6})([A-Za-z0-9+/]+={0,2})$/.exec(trimmed);
     if (!match) {
-      throw new ConfigError("invalid ENC_DECRYPTION_KEYS entry");
+      throw new ConfigError(
+        "invalid ENC_DECRYPTION_KEYS entry",
+        "encryption_keys_invalid",
+      );
     }
 
     let blob: Buffer;
     try {
       blob = decodeBase64(match[2], true);
     } catch {
-      throw new ConfigError("invalid ENC_DECRYPTION_KEYS entry");
+      throw new ConfigError(
+        "invalid ENC_DECRYPTION_KEYS entry",
+        "encryption_keys_invalid",
+      );
     }
 
     // Brand secret blob: 16-byte IV, 64-byte HMAC, then AES-CBC ciphertext.
     if (blob.length <= IV_BYTES + HMAC_BYTES) {
-      throw new ConfigError("invalid brand secret");
+      throw new ConfigError("invalid brand secret", "brand_secret_invalid");
     }
     const ciphertext = blob.subarray(IV_BYTES + HMAC_BYTES);
     if (ciphertext.length === 0 || ciphertext.length % 16 !== 0) {
-      throw new ConfigError("invalid brand secret");
+      throw new ConfigError("invalid brand secret", "brand_secret_invalid");
     }
 
     secrets.push({
@@ -113,14 +139,14 @@ function parseAuthorizationHeader(header: string | null): {
   signature: Buffer;
 } {
   if (!header || !header.startsWith("ENC ")) {
-    throw new AuthError("unsupported authorization scheme");
+    throw new AuthError("unsupported authorization scheme", "unsupported_scheme");
   }
 
   const rest = header.slice(4);
   const field = (name: string): string => {
     const match = new RegExp(`(?:^|[\\s,])${name}="([^"]*)"`).exec(rest);
     if (!match) {
-      throw new AuthError("malformed authorization header");
+      throw new AuthError("malformed authorization header", "malformed_header");
     }
     return match[1];
   };
@@ -131,17 +157,17 @@ function parseAuthorizationHeader(header: string | null): {
     key = decodeBase64(field("Key"), false);
     signature = decodeBase64(field("Signature"), false);
   } catch {
-    throw new AuthError("malformed authorization header");
+    throw new AuthError("malformed authorization header", "malformed_header");
   }
   if (key.length === 0 || signature.length === 0) {
-    throw new AuthError("malformed authorization header");
+    throw new AuthError("malformed authorization header", "malformed_header");
   }
   return { key, signature };
 }
 
 function validatePayload(value: unknown): AuthorizedPayload {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new AuthError("invalid payload");
+    throw new AuthError("invalid payload", "invalid_payload");
   }
   const record = value as Record<string, unknown>;
   const { idmember, token, date } = record;
@@ -153,7 +179,7 @@ function validatePayload(value: unknown): AuthorizedPayload {
     typeof date !== "string" ||
     !DATE_PATTERN.test(date)
   ) {
-    throw new AuthError("invalid payload");
+    throw new AuthError("invalid payload", "invalid_payload");
   }
   return record as AuthorizedPayload;
 }
@@ -193,7 +219,7 @@ export function decryptAuthorization(
     );
   });
   if (!matched) {
-    throw new AuthError("invalid authorization");
+    throw new AuthError("invalid authorization", "key_mismatch");
   }
 
   let privateKeyPem: string;
@@ -204,7 +230,7 @@ export function decryptAuthorization(
       decipher.final(),
     ]).toString("utf8");
   } catch {
-    throw new AuthError("invalid authorization");
+    throw new AuthError("invalid authorization", "decrypt_failed");
   }
 
   let payload: AuthorizedPayload;
@@ -219,12 +245,13 @@ export function decryptAuthorization(
       signature,
     );
     payload = validatePayload(JSON.parse(plaintext.toString("utf8")));
-  } catch {
-    throw new AuthError("invalid authorization");
+  } catch (error) {
+    if (error instanceof AuthError) throw error;
+    throw new AuthError("invalid authorization", "decrypt_failed");
   }
 
   if (!isFresh(payload.date, now)) {
-    throw new AuthError("stale authorization");
+    throw new AuthError("stale authorization", "stale_authorization");
   }
   return { payload, color: matched.color };
 }

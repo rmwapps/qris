@@ -334,6 +334,7 @@ describe("GET /api/qris", () => {
       }),
     );
     expect(invalid.status).toBe(401);
+    expect((await invalid.json()).reason).toBe("malformed_header");
     expect(fetchCalls).toHaveLength(0);
   });
 
@@ -354,6 +355,7 @@ describe("GET /api/qris", () => {
       }),
     );
     expect(response.status).toBe(500);
+    expect((await response.json()).reason).toBe("missing_upstream_credentials");
     expect(fetchCalls).toHaveLength(0);
   });
 
@@ -388,6 +390,7 @@ describe("GET /api/qris", () => {
     );
     expect(response.status).toBe(405);
     expect(response.headers.get("allow")).toBe("GET");
+    expect((await response.json()).reason).toBe("method_not_allowed");
     expect(fetchCalls).toHaveLength(0);
   });
 });
