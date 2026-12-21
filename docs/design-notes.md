@@ -105,6 +105,15 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
   image URL with `newbrowser=ok` in a new tab; the inline QR image `src` stays untouched. **Why:**
   the upstream QR image endpoint needs the new-browser marker when opened as a standalone tab.
   **Trap:** do not mutate `result.url` used by the image; only build the button href from it.
+- **Validated QRIS payload is cached in tab-scoped `sessionStorage`.** `src/App.svelte` stores
+  the validated response under `qris-payload`; when meta auth is missing or placeholder on
+  back/reload, it renders that cached payload without calling `/api/qris`, and it removes the
+  legacy `qris-enc-auth` key. **Why:** entry injects auth only on the handshake navigation, so
+  reopening `/` after opening the QR image re-requests the shell without `Authorization` and
+  wrongly showed "Belum terdaftar"; caching the display payload keeps the user's QRIS available.
+  **Trap:** cache only the validated, whitelisted payload in tab-scoped `sessionStorage`; never
+  store the ENC header, token, or persistent `localStorage`, and only use the cache when auth is
+  absent (not to hide API errors).
 - **Auth failures are treated as "Belum terdaftar".** Missing/placeholder authorization and
    `/api/qris` `401` responses show a registration state whose **Daftar QRIS** button opens
    `https://portalmitra.akunqu.com/api/qris-pendaftaran/c9411d6beac6b676955c6e92f25405840afe/?newbrowser=ok`

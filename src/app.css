@@ -61,6 +61,7 @@
   --color-accent-deep: oklch(38% 0.12 252);
   --color-accent-ink: oklch(99% 0.004 250);
   --color-focus: light-dark(oklch(45% 0.14 250), oklch(78% 0.12 250));
+  --color-focus-on-light: oklch(35% 0.14 250);
 
   --color-label: oklch(99% 0.003 250);
   --color-label-soft: oklch(95% 0.008 250);
@@ -112,6 +113,7 @@ body {
   color: var(--neutral-ink);
 }
 :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.note-sheet :focus-visible { outline-color: var(--color-focus-on-light); }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.16em; }
 h1 {
   margin: 0;

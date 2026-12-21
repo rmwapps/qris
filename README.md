@@ -23,6 +23,10 @@ with Node.js Vercel Functions at `/api/entry` and `/api/qris`.
 A caller can also invoke `GET /api/qris` directly with the `Authorization` header; no browser
 navigation can attach that header on its own.
 
+The validated QRIS payload is kept in tab-scoped `sessionStorage` (`qris-payload`) until the tab
+closes. When the meta authorization is missing on reload or back to `/`, the screen renders that
+cached payload instead of falling back to "Belum terdaftar"; the ENC header itself is never stored.
+
 ## Developer metadata
 
 The normal screen only presents the user's QRIS. Developer metadata is hidden behind a gesture:

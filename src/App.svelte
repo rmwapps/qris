@@ -24,6 +24,8 @@
   }
 
   const AUTH_PLACEHOLDER = "__DAILY_CHECKIN_AUTH__";
+  const PAYLOAD_STORAGE_KEY = "qris-payload";
+  const LEGACY_AUTH_STORAGE_KEY = "qris-enc-auth";
   const REGISTER_URL =
     "https://portalmitra.akunqu.com/api/qris-pendaftaran/c9411d6beac6b676955c6e92f25405840afe/?newbrowser=ok";
 
@@ -189,6 +191,25 @@
     );
   }
 
+  function readCachedPayload(): QrisView | null {
+    try {
+      const raw = sessionStorage.getItem(PAYLOAD_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed: unknown = JSON.parse(raw);
+      return isQrisView(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveCachedPayload(payload: QrisView): void {
+    try {
+      sessionStorage.setItem(PAYLOAD_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Storage can be unavailable; the screen still works for this load.
+    }
+  }
+
   async function load(): Promise<void> {
     controller?.abort();
     const current = new AbortController();
@@ -204,7 +225,25 @@
       `jalur halaman: ${window.location.pathname}`,
     ];
     debugLines = baseDebug;
+    try {
+      sessionStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
+    } catch {
+      // Ignore storage cleanup errors.
+    }
     if (!authorization) {
+      const cached = readCachedPayload();
+      if (cached) {
+        data = cached;
+        phase = "ready";
+        controller = null;
+        debugLines = [
+          ...baseDebug,
+          "sumber data: cache sesi tab",
+          `warna tema: ${cached.theme.color}`,
+          `tanggal auth: ${cached.date} WIB`,
+        ];
+        return;
+      }
       failure = fail(
         "Belum terdaftar",
         "Akun ini belum terdaftar untuk QRIS. Daftar terlebih dahulu, lalu buka kembali halaman ini untuk menampilkan QRIS Anda.",
@@ -287,6 +326,7 @@
         return;
       }
 
+      saveCachedPayload(payload);
       data = payload;
       phase = "ready";
       debugLines = [

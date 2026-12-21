@@ -54,10 +54,12 @@ Tailwind CSS 4.3.x, UI SDK 0.1.0-beta.26.
   secrets, decrypted token, or upstream raw body.
  - **Entry handshake.** `middleware.ts` rewrites `/` to `api/entry.ts` before static files;
    `api/entry.ts` injects the request `Authorization` into the `__DAILY_CHECKIN_AUTH__` meta
-  placeholder (HTML-escaped) with `Cache-Control: no-store`. `npm run dev`/`npm run preview` do
-  not run middleware/functions, so they show the "Belum terdaftar" registration state; unlock
-  developer metadata by holding the page heading or tapping it five times. Use `npx vercel dev` or
-  a deployment for the handshake.
+  placeholder (HTML-escaped) with `Cache-Control: no-store`. The SPA caches the validated QRIS
+  payload in tab-scoped `sessionStorage` (`qris-payload`) and renders it when meta auth is absent
+  on back/reload; the ENC header is never stored. `npm run dev`/`npm run preview` do not run
+  middleware/functions, so they show the "Belum terdaftar" registration state; unlock developer
+  metadata by holding the page heading or tapping it five times. Use `npx vercel dev` or a
+  deployment for the handshake.
  - **Vercel Node imports.** Relative imports inside `api/*.ts` must use the compiled `.js`
    extension (`../server/entry.js`), because `@vercel/node` emits native Node ESM per file.
    `.ts` specifiers work in Bun/tsc but crash the deployed function before its handler.
