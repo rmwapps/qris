@@ -68,12 +68,14 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
    specifiers resolve under Bun/tsc but fail at module load in production with
    `FUNCTION_INVOCATION_FAILED` before the handler runs. **Trap:** local `bun test` and `npm run
    check` cannot catch this; verify with `vercel build` / actual deployment.
- - **The interface uses Hallmark's Dose material.** Paper ground, green-black ink, translucent
-  plastic tray, Schibsted Grotesk display, Instrument Sans body, DM Mono for codes and time; the
-  QR label on a tray is the one signature. **Why:** the previous purple-gradient card read as
-  generic AI UI; Dose gives a quiet, exact pharmacy-label surface that fits a payment credential.
-  **Trap:** surface colors, focus rings and text stay token-backed; the dynamic key accent is
-  applied through `--key-accent` and an ink chosen for contrast, never as body text.
+ - **The interface keeps Hallmark's Dose structure with a key-driven palette.** Schibsted Grotesk
+  display, Instrument Sans body, DM Mono for codes and time, and a large QR label on a tinted
+  tray; no page header, cool neutral surfaces, and the matched `theme.color` drives the page
+  tint, tray, heading, status stamp, and primary action. **Why:** the earlier warm paper and
+  green read as a fixed Dose skin instead of the applied ENC key theme, and a header plus a wide
+  container made the QR small. **Trap:** surface colors, focus rings and text stay token-backed;
+  the dynamic key accent is applied through `--key-accent` and an ink chosen for contrast, never
+  as body text; keep the QR label large and dominant.
 - **Theme color comes from the matched decryption key.** `ENC_DECRYPTION_KEYS` entries are
    `<6-hex><base64 brand secret>`; the first HMAC match supplies `theme.color`, which the SPA sets
    as inline `--key-accent` on `.qr-themed`; derived `--accent`, `--accent-deep`, and
@@ -94,11 +96,15 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
   state; never put the header in URLs, never show/log raw headers or tokens (the hidden
   developer panel shows only meta state, scheme/length, page path, API status/reason, theme color,
   and auth date), and do not add wildcard CORS.
- - **Developer metadata is hidden behind a wordmark gesture.** Normal UI presents the user's QRIS
-   with no ENC, lookup, or developer details; hold the wordmark 700ms or tap it five times to
-   toggle a metadata panel. **Why:** the screen is for presenting a payment QR to a customer, not
-   for debugging the handshake. **Trap:** error copy stays plain; never expose raw headers, tokens,
-   or server secrets in the panel.
+ - **Developer metadata is hidden behind a heading gesture.** Normal UI presents the user's QRIS
+  with no ENC, lookup, or developer details; hold the page heading 700ms or tap it five times to
+  toggle a metadata panel. **Why:** the screen is for presenting a payment QR to a customer, not
+  for debugging the handshake. **Trap:** error copy stays plain; never expose raw headers, tokens,
+  or server secrets in the panel.
+- **QR image link appends `?newbrowser=ok`.** The "Buka gambar QRIS" link opens the upstream
+  image URL with `newbrowser=ok` in a new tab; the inline QR image `src` stays untouched. **Why:**
+  the upstream QR image endpoint needs the new-browser marker when opened as a standalone tab.
+  **Trap:** do not mutate `result.url` used by the image; only build the button href from it.
 - **Auth failures are treated as "Belum terdaftar".** Missing/placeholder authorization and
    `/api/qris` `401` responses show a registration state whose **Daftar QRIS** button opens
    `https://portalmitra.akunqu.com/api/qris-pendaftaran/c9411d6beac6b676955c6e92f25405840afe/?newbrowser=ok`

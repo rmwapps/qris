@@ -40,7 +40,12 @@
   const accent = $derived(data?.theme.color ?? null);
   const pageStyle = $derived(accent ? `--key-accent: ${accent};` : undefined);
   const accentInk = $derived(inkForAccent(accent));
-  const qrUrl = $derived(data?.result.url ?? "");
+  const qrLink = $derived.by(() => {
+    if (!data) return "";
+    const link = new URL(data.result.url);
+    link.searchParams.set("newbrowser", "ok");
+    return link.toString();
+  });
   const imageAlt = $derived(
     data
       ? `QRIS ${data.result.merchant} untuk ${data.result.nama}`
@@ -80,12 +85,12 @@
     devMetaOpen = !devMetaOpen;
   }
 
-  function isWordmarkTarget(target: EventTarget | null): boolean {
-    return target instanceof Element && target.closest(".wordmark") !== null;
+  function isGestureTarget(target: EventTarget | null): boolean {
+    return target instanceof Element && target.closest(".gesture-target") !== null;
   }
 
   function handleWindowPointerDown(event: PointerEvent): void {
-    if (!isWordmarkTarget(event.target)) return;
+    if (!isGestureTarget(event.target)) return;
     clearHoldTimer();
     holdTimer = setTimeout(() => {
       holdTimer = null;
@@ -94,7 +99,7 @@
   }
 
   function handleWindowPointerUp(event: PointerEvent): void {
-    if (!isWordmarkTarget(event.target) || holdTimer === null) return;
+    if (!isGestureTarget(event.target) || holdTimer === null) return;
     clearHoldTimer();
     tapCount += 1;
     clearTapReset();
@@ -114,7 +119,7 @@
   }
 
   function handleWindowContextMenu(event: MouseEvent): void {
-    if (isWordmarkTarget(event.target)) event.preventDefault();
+    if (isGestureTarget(event.target)) event.preventDefault();
   }
 
   function inspectAuthMeta(): { authorization: string; debug: string } {
@@ -326,18 +331,11 @@
   style={pageStyle}
   data-accent-ink={accentInk}
 >
-  <div class="window-light" aria-hidden="true"></div>
-
   <div class="app-frame">
-    <header class="app-header">
-      <span class="wordmark">QRIS</span>
-      <span class="header-note">Tunjukkan untuk membayar</span>
-    </header>
-
     <main class="app-main">
       {#if phase === "loading"}
         <section class="note-sheet" aria-busy="true" aria-live="polite">
-          <h1 class="note-title">Menyiapkan QRIS Anda</h1>
+          <h1 class="note-title gesture-target">Menyiapkan QRIS Anda</h1>
           <div class="loading-body" aria-hidden="true">
             <div class="loading-image"></div>
             <div class="loading-line"></div>
@@ -346,7 +344,7 @@
         </section>
       {:else if phase === "error" && failure}
         <section class="note-sheet" role="alert">
-          <h1 class="note-title">{failure.title}</h1>
+          <h1 class="note-title gesture-target">{failure.title}</h1>
           <p class="note-copy">{failure.message}</p>
           {#if failure.action === "retry"}
             <div class="note-actions">
@@ -380,7 +378,7 @@
         <article class="qr-sheet" aria-labelledby="merchant-name">
           <div class="sheet-head">
             <div class="status-row">
-              <h1 id="merchant-name" class="merchant-name">
+              <h1 id="merchant-name" class="merchant-name gesture-target">
                 {data.result.merchant}
               </h1>
               <span class="status-stamp">{statusLabel(data.result.status)}</span>
@@ -415,7 +413,13 @@
           <div class="sheet-actions">
             <Button class="dose-button">
               {#snippet render({ props })}
-                <a {...props} href={qrUrl} target="_blank" rel="noreferrer">
+                <a
+                  {...props}
+                  href={qrLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Buka gambar QRIS (membuka tab baru)"
+                >
                   Buka gambar QRIS
                 </a>
               {/snippet}
@@ -430,7 +434,7 @@
         <div class="developer-meta-head">
           <h2 class="developer-meta-title">Metadata pengembang</h2>
           <span class="developer-meta-hint">
-            Tahan tulisan QRIS atau ketuk lima kali untuk menyembunyikan
+            Tahan judul atau ketuk lima kali untuk menyembunyikan
           </span>
         </div>
         <pre>{debugLines.length > 0 ? debugLines.join("\n") : "Belum ada metadata pengembang."}</pre>

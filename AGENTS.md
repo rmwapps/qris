@@ -166,16 +166,17 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
   `npm run build`, `npm run preview`. Bun 1.4 is used for the Epimetheus scripts (`mem*`, `claim`,
   `live`, `release`) and tests; app packages use npm. `npm run dev` serves only the SPA; use
   `npx vercel dev` for local `/api/qris`.
-- **Styling.** Global CSS lives in `src/app.css` and follows the Hallmark **Dose** material
-  (warm paper, green-black ink, Schibsted Grotesk / Instrument Sans / DM Mono, translucent
-  plastic trays, one accent), with the Hallmark stamp + critique on the first two lines. Keep UI
-  SDK imports in this order: `@import "@ui-sdk/core/layer.css";` first, then
+- **Styling.** Global CSS lives in `src/app.css` and follows the Hallmark **Dose** structure
+  (Schibsted Grotesk / Instrument Sans / DM Mono, label-on-tray; no page header) over cool
+  neutral surfaces, with a key-driven accent and the Hallmark stamp + critique on the first two
+  lines. Keep UI SDK imports in this order: `@import "@ui-sdk/core/layer.css";` first, then
   `@import "tailwindcss";`, then `@import "@ui-sdk/core/web.css" layer(components);`. Tokens are
-  declared in `:root` with `light-dark()`; both color schemes (Dose white and night) must stay
-  legible. QRIS accent comes from the API's `theme.color` via inline `--key-accent` on
-  `.qr-themed`; `.qr-themed` derives `--accent`, `--accent-deep`, and `--accent-ink`, and
-  `App.svelte` picks the readable ink per accent (`data-accent-ink`). Keep focus rings on
-  `--color-focus`; never put dynamic accent on body text.
+  declared in `:root` with `light-dark()`; both color schemes must stay legible. The API's
+  `theme.color` drives `.qr-themed` via inline `--key-accent`: `--accent`, `--accent-deep`,
+  `--accent-ink`, `--page-bg`, `--surface-bg`, `--label-bg`, `--rule`, `--heading`, and
+  `--label-heading` are derived from it, and `App.svelte` picks readable ink per accent
+  (`data-accent-ink`). The QR label must stay large and dominant; keep focus rings on
+  `--color-focus` and never put the dynamic accent on body text.
 - **ENC entry point.** `api/qris.ts` decrypts the `Authorization: ENC ...` header exactly per
   `enc-authorization-decryption.md`: verify HMAC-SHA3-512 before AES-256-CBC, RSA-OAEP SHA-1,
   enforce the 300-second Asia/Jakarta (WIB, UTC+7) timestamp window, never log or return the
@@ -196,9 +197,9 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
   `https://portalmitra.akunqu.com/api/qris-pendaftaran/c9411d6beac6b676955c6e92f25405840afe/?newbrowser=ok`
   in a new tab. Other error copy stays plain; the hidden developer panel (meta state,
   scheme/length, page path, API status/reason, theme color, auth date) unlocks by holding the
-  wordmark or tapping it five times, never showing raw header/token. Show loading/error/retry/
+  heading or tapping it five times, never showing raw header/token. Show loading/error/retry/
   success states with the QRIS image; use UI SDK `Button` for retry, register, and image-link
-  actions.
+  actions. The QR image link appends `?newbrowser=ok` and opens in a new tab.
 - **UI SDK.** Use UI SDK parts instead of hand-rolled ARIA widgets (currently `Button` for retry,
   register, and image-link actions). Before using ui-sdk, follow the `ui-sdk` skill and read
   `node_modules/@ui-sdk/svelte/docs/llms.txt`; style parts through `data-slot`, state attributes,

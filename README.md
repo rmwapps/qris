@@ -17,7 +17,8 @@ with Node.js Vercel Functions at `/api/entry` and `/api/qris`.
    `X_MERCHANT_ID` env var when non-blank):
    `https://portalmitra.akunqu.com/api/plugins/qris/corporate?user=APPS0119`.
 5. The function returns a whitelisted result plus `theme.color` for the matched decryption key;
-   the Svelte card uses that color for its status stamp and primary action.
+   the Svelte screen derives its page tint, QR tray, heading, status stamp, and primary action from
+   that color. Opening the QR image link appends `?newbrowser=ok` and opens in a new tab.
 
 A caller can also invoke `GET /api/qris` directly with the `Authorization` header; no browser
 navigation can attach that header on its own.
@@ -25,7 +26,7 @@ navigation can attach that header on its own.
 ## Developer metadata
 
 The normal screen only presents the user's QRIS. Developer metadata is hidden behind a gesture:
-hold the QRIS wordmark for 700ms, or tap it five times quickly. It shows:
+hold the page heading for 700ms, or tap it five times quickly. It shows:
 
 - tag meta state: `tidak ada`, `kosong`, `placeholder (handshake belum berjalan)`, or `ada` with
   the scheme and header length (never the raw header or payload);
@@ -38,7 +39,7 @@ hold the QRIS wordmark for 700ms, or tap it five times quickly. It shows:
 
 When `/` is opened without the handshake (for example `npm run dev`, `npm run preview`, or a plain
 browser visit), `/api/entry` serves the shell with the placeholder still in place. The screen shows
-the plain "Belum terdaftar" state; unlock developer metadata with the wordmark gesture to
+the plain "Belum terdaftar" state; unlock developer metadata with the heading gesture to
 inspect why.
 
 ## Registration

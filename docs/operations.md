@@ -31,8 +31,8 @@ Vercel auto-detects Vite, the `api/` directory, and root Routing Middleware:
    with a valid header and verify `200`, expected theme color, and QR image; open the SPA through
    the handshake in a browser and check both schemes plus ~390px width with no console errors.
    Opening `/` without a header (or with a `401` from `/api/qris`) serves the "Belum terdaftar"
-   state with the **Daftar QRIS** link in a new tab; hold or tap the wordmark five times to
-   reveal developer metadata.
+   state with the **Daftar QRIS** link in a new tab; hold or tap the heading five times to reveal
+   developer metadata.
 
 Environment variable changes require a redeploy/new deployment to take effect.
 
@@ -58,7 +58,7 @@ secret values in the team's secret store. The functions have no persistent runti
 The functions return no-store responses and log nothing sensitive; upstream failures surface as
 `502`, invalid/expired ENC headers as `401`, and missing/invalid server configuration as `500`,
 each with a safe `reason` code. Normal UI shows plain copy; the developer panel (unlocked by
-holding the wordmark or tapping it five times) shows meta state, header scheme/length, page path,
+holding the heading or tapping it five times) shows meta state, header scheme/length, page path,
 API status/reason, theme color, and auth date—never raw header/token/secrets. Local proof:
 `bash scripts/check_gate.sh` green, `bun test tests` for ENC/API/entry behavior, and browser
 verification of the hidden developer gesture plus mocked `/api/qris` states. There is no database
