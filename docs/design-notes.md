@@ -110,15 +110,19 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
   image URL with `newbrowser=ok` in a new tab; the inline QR image `src` stays untouched. **Why:**
   the upstream QR image endpoint needs the new-browser marker when opened as a standalone tab.
   **Trap:** do not mutate `result.url` used by the image; only build the button href from it.
-- **Validated QRIS payload is cached in `localStorage` for 6 days of inactivity.** `src/App.svelte`
-  stores `{ payload, lastUsedAt }` under `qris-payload`; a valid entry renders the QRIS and its
-  `theme.color` without calling `/api/qris` even when meta auth is present, refreshing
-  `lastUsedAt`. Expired (>= 6 days) or invalid entries are removed and fall through to
-  auth/fetch; legacy `qris-enc-auth` and session `qris-payload` keys are removed. **Why:** entry
-  injects auth only on the handshake navigation, and reopening should present the stored QRIS and
-  color immediately without decrypting or fetching upstream. **Trap:** cache only the validated,
-  whitelisted payload; never store the ENC header or token. Because the cache wins over new auth,
-  another account in the same browser reuses the cached QRIS until expiry or storage is cleared.
+- **Validated QRIS payload is cached per `idmember` in `localStorage` for 6 days of inactivity.**
+  `api/entry.ts` decrypts valid handshake auth and injects `payload.idmember` into the
+  `__DAILY_CHECKIN_ACCOUNT__` meta placeholder; `src/App.svelte` stores `{ payload, lastUsedAt }`
+  entries under `qris-payloads` keyed by that idmember (`payload.reseller_code`). A matching
+  account cache renders the QRIS and its `theme.color` without `/api/qris`, refreshing
+  `lastUsedAt`; unknown accounts fetch; no-auth back/reload uses the tab-scoped
+  `qris-last-account` (or newest valid entry). Expired (>= 6 days) or invalid entries are removed;
+  legacy `qris-enc-auth` and single `qris-payload` keys are removed/migrated. **Why:** entry
+  injects auth only on the handshake navigation, reopening should present the stored QRIS and
+  color immediately without upstream lookup, and two accounts sharing a browser must not show each
+  other's QRIS. **Trap:** cache only the validated, whitelisted payload; never store the ENC header
+  or token. Do not key the cache client-side without the server-decrypted account id; the ENC
+  payload is opaque to the browser.
 - **Auth and lookup failures are treated as "Belum terdaftar".** Missing/placeholder
    authorization, `/api/qris` `401`, and upstream lookup `502` responses show a registration state
    whose **Daftar QRIS** button opens

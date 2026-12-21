@@ -56,13 +56,16 @@ Tailwind CSS 4.3.x, UI SDK 0.1.0-beta.26.
   brand secrets, decrypted token, or upstream raw body.
  - **Entry handshake.** `middleware.ts` rewrites `/` to `api/entry.ts` before static files;
    `api/entry.ts` injects the request `Authorization` into the `__DAILY_CHECKIN_AUTH__` meta
-  placeholder (HTML-escaped) with `Cache-Control: no-store`. The SPA caches the validated QRIS
-  payload in `localStorage` (`qris-payload` = `{payload,lastUsedAt}`) with a 6-day inactivity TTL,
-  renders a valid cache without `/api/qris` or auth decryption, and removes expired/invalid
-  entries; the ENC header is never stored. `npm run dev`/`npm run preview` do not run
-  middleware/functions, so they show the "Belum terdaftar" registration state; unlock developer
-  metadata by holding the page heading or tapping it five times. Use `npx vercel dev` or a
-  deployment for the handshake.
+   placeholder and decrypts valid auth to inject `payload.idmember` into the
+   `__DAILY_CHECKIN_ACCOUNT__` meta placeholder (HTML-escaped, `Cache-Control: no-store`). The SPA
+   caches validated QRIS payloads in `localStorage` under `qris-payloads` keyed by `idmember`
+   (`{payload,lastUsedAt}` entries, 6-day inactivity TTL). A matching authenticated account renders
+   its cache without `/api/qris`; unknown/invalid accounts call the API, and no-auth back/reload
+   uses the tab-scoped `qris-last-account` or newest valid cache. Expired/invalid entries are
+   removed and legacy `qris-payload` is migrated; the ENC header is never stored. `npm run
+   dev`/`npm run preview` do not run middleware/functions, so they show the "Belum terdaftar"
+   registration state; unlock developer metadata by holding the page heading or tapping it five
+   times. Use `npx vercel dev` or a deployment for the handshake.
  - **Vercel Node imports.** Relative imports inside `api/*.ts` must use the compiled `.js`
    extension (`../server/entry.js`), because `@vercel/node` emits native Node ESM per file.
    `.ts` specifiers work in Bun/tsc but crash the deployed function before its handler.

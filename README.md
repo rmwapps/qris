@@ -24,12 +24,14 @@ with Node.js Vercel Functions at `/api/entry` and `/api/qris`.
 A caller can also invoke `GET /api/qris` directly with the `Authorization` header; no browser
 navigation can attach that header on its own.
 
-The validated QRIS payload, including `theme.color`, is kept in persistent `localStorage` under
-`qris-payload` as `{ payload, lastUsedAt }` for **6 days of inactivity**. Each valid read
-refreshes `lastUsedAt`; expired or invalid entries are removed. While a valid cache exists,
-reopening or reloading `/` renders it immediately without calling `/api/qris`, even when meta
-authorization is present; the ENC header itself is never stored. A different account opened in the
-same browser reuses this cached QRIS until it expires or storage is cleared.
+Validated QRIS payloads, including `theme.color`, are kept in persistent `localStorage` under
+`qris-payloads`, keyed by the decrypted `idmember` (`payload.reseller_code`), as
+`{ payload, lastUsedAt }` entries for **6 days of inactivity**. `api/entry.ts` decrypts valid
+handshake auth and injects the account id into `<meta name="daily-checkin-account">`; a matching
+cache renders immediately without `/api/qris`. Each valid read refreshes `lastUsedAt`; expired or
+invalid entries are removed. Without handshake auth, the tab-scoped `qris-last-account` (or newest
+valid cache) renders the last QRIS, so opening another account in the same browser uses its own
+cache key instead of the previous account's. The ENC header itself is never stored.
 
 ## Developer metadata
 

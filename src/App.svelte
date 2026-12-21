@@ -24,7 +24,10 @@
   }
 
   const AUTH_PLACEHOLDER = "__DAILY_CHECKIN_AUTH__";
-  const PAYLOAD_STORAGE_KEY = "qris-payload";
+  const ACCOUNT_PLACEHOLDER = "__DAILY_CHECKIN_ACCOUNT__";
+  const CACHE_STORAGE_KEY = "qris-payloads";
+  const LEGACY_CACHE_STORAGE_KEY = "qris-payload";
+  const LAST_ACCOUNT_STORAGE_KEY = "qris-last-account";
   const CACHE_TTL_MS = 6 * 24 * 60 * 60 * 1000;
   const LEGACY_AUTH_STORAGE_KEY = "qris-enc-auth";
   const REGISTER_URL =
@@ -125,6 +128,14 @@
     if (isGestureTarget(event.target)) event.preventDefault();
   }
 
+  function inspectAccountMeta(): string {
+    const meta = document.querySelector<HTMLMetaElement>(
+      'meta[name="daily-checkin-account"]',
+    );
+    const raw = meta?.content.trim() ?? "";
+    return raw && raw !== ACCOUNT_PLACEHOLDER ? raw : "";
+  }
+
   function inspectAuthMeta(): { authorization: string; debug: string } {
     const meta = document.querySelector<HTMLMetaElement>(
       'meta[name="daily-checkin-auth"]',
@@ -181,50 +192,140 @@
     );
   }
 
-  function readCachedPayload(): QrisView | null {
+  interface CacheEntry {
+    payload: QrisView;
+    lastUsedAt: number;
+  }
+
+  function isValidCacheEntry(
+    value: unknown,
+    idmember: string,
+    now: number,
+  ): value is CacheEntry {
+    if (typeof value !== "object" || value === null) return false;
+    const entry = value as Record<string, unknown>;
+    const lastUsedAt = entry.lastUsedAt;
+    return (
+      typeof lastUsedAt === "number" &&
+      Number.isFinite(lastUsedAt) &&
+      lastUsedAt <= now &&
+      now - lastUsedAt < CACHE_TTL_MS &&
+      isQrisView(entry.payload) &&
+      entry.payload.reseller_code === idmember
+    );
+  }
+
+  function writeCache(cache: Map<string, CacheEntry>): void {
     try {
-      const raw = localStorage.getItem(PAYLOAD_STORAGE_KEY);
-      if (!raw) return null;
-      const parsed: unknown = JSON.parse(raw);
-      if (typeof parsed !== "object" || parsed === null) {
-        localStorage.removeItem(PAYLOAD_STORAGE_KEY);
-        return null;
-      }
-      const entry = parsed as Record<string, unknown>;
-      const payload = entry.payload;
-      const lastUsedAt = entry.lastUsedAt;
-      const now = Date.now();
-      if (
-        typeof lastUsedAt !== "number" ||
-        !Number.isFinite(lastUsedAt) ||
-        lastUsedAt > now ||
-        now - lastUsedAt >= CACHE_TTL_MS ||
-        !isQrisView(payload)
-      ) {
-        localStorage.removeItem(PAYLOAD_STORAGE_KEY);
-        return null;
+      if (cache.size === 0) {
+        localStorage.removeItem(CACHE_STORAGE_KEY);
+        return;
       }
       localStorage.setItem(
-        PAYLOAD_STORAGE_KEY,
-        JSON.stringify({ payload, lastUsedAt: now }),
+        CACHE_STORAGE_KEY,
+        JSON.stringify(Object.fromEntries(cache)),
       );
-      return payload;
     } catch {
-      try {
-        localStorage.removeItem(PAYLOAD_STORAGE_KEY);
-      } catch {
-        // Storage can be unavailable; the screen still works for this load.
-      }
-      return null;
+      // Storage can be unavailable; the screen still works for this load.
     }
   }
 
-  function saveCachedPayload(payload: QrisView): void {
+  function readCache(): Map<string, CacheEntry> {
+    const cache = new Map<string, CacheEntry>();
+    const now = Date.now();
+    let dirty = false;
     try {
-      localStorage.setItem(
-        PAYLOAD_STORAGE_KEY,
-        JSON.stringify({ payload, lastUsedAt: Date.now() }),
-      );
+      try {
+        const raw = localStorage.getItem(CACHE_STORAGE_KEY);
+        if (raw) {
+          const parsed: unknown = JSON.parse(raw);
+          if (
+            typeof parsed !== "object" ||
+            parsed === null ||
+            Array.isArray(parsed)
+          ) {
+            dirty = true;
+          } else {
+            for (const [idmember, value] of Object.entries(parsed)) {
+              if (
+                idmember.trim() !== "" &&
+                isValidCacheEntry(value, idmember, now)
+              ) {
+                cache.set(idmember, value);
+              } else {
+                dirty = true;
+              }
+            }
+          }
+        }
+      } catch {
+        dirty = true;
+      }
+
+      const legacyRaw = localStorage.getItem(LEGACY_CACHE_STORAGE_KEY);
+      if (legacyRaw !== null) {
+        dirty = true;
+        localStorage.removeItem(LEGACY_CACHE_STORAGE_KEY);
+        try {
+          const legacy: unknown = JSON.parse(legacyRaw);
+          const payload =
+            typeof legacy === "object" && legacy !== null
+              ? (legacy as Record<string, unknown>).payload
+              : undefined;
+          const idmember = isQrisView(payload) ? payload.reseller_code : "";
+          if (idmember && isValidCacheEntry(legacy, idmember, now)) {
+            const existing = cache.get(idmember);
+            if (
+              !existing ||
+              (legacy as CacheEntry).lastUsedAt > existing.lastUsedAt
+            ) {
+              cache.set(idmember, legacy as CacheEntry);
+            }
+          }
+        } catch {
+          // Invalid legacy cache is dropped.
+        }
+      }
+
+      if (dirty) writeCache(cache);
+    } catch {
+      return new Map();
+    }
+    return cache;
+  }
+
+  function touchCache(
+    cache: Map<string, CacheEntry>,
+    payload: QrisView,
+  ): void {
+    cache.set(payload.reseller_code, {
+      payload,
+      lastUsedAt: Date.now(),
+    });
+    writeCache(cache);
+  }
+
+  function latestCacheEntry(
+    cache: Map<string, CacheEntry>,
+  ): CacheEntry | null {
+    let latest: CacheEntry | null = null;
+    for (const entry of cache.values()) {
+      if (!latest || entry.lastUsedAt > latest.lastUsedAt) latest = entry;
+    }
+    return latest;
+  }
+
+  function readLastAccount(): string {
+    try {
+      return sessionStorage.getItem(LAST_ACCOUNT_STORAGE_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  }
+
+  function rememberLastAccount(idmember: string): void {
+    try {
+      sessionStorage.setItem(LAST_ACCOUNT_STORAGE_KEY, idmember);
     } catch {
       // Storage can be unavailable; the screen still works for this load.
     }
@@ -240,6 +341,7 @@
 
     const inspected = inspectAuthMeta();
     const authorization = inspected.authorization;
+    const account = inspectAccountMeta();
     const baseDebug = [
       inspected.debug,
       `jalur halaman: ${window.location.pathname}`,
@@ -247,20 +349,32 @@
     debugLines = baseDebug;
     try {
       sessionStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
-      sessionStorage.removeItem(PAYLOAD_STORAGE_KEY);
+      sessionStorage.removeItem(LEGACY_CACHE_STORAGE_KEY);
     } catch {
       // Ignore storage cleanup errors.
     }
-    const cached = readCachedPayload();
+    const cache = readCache();
+    let cached: CacheEntry | undefined;
+    if (authorization) {
+      if (account) cached = cache.get(account);
+    } else {
+      const lastAccount = readLastAccount();
+      if (lastAccount) cached = cache.get(lastAccount);
+      if (!cached) {
+        cached = latestCacheEntry(cache) ?? undefined;
+      }
+    }
     if (cached) {
-      data = cached;
+      touchCache(cache, cached.payload);
+      rememberLastAccount(cached.payload.reseller_code);
+      data = cached.payload;
       phase = "ready";
       controller = null;
       debugLines = [
         ...baseDebug,
         "sumber data: cache lokal",
-        `warna tema: ${cached.theme.color}`,
-        `tanggal auth: ${cached.date} WIB`,
+        `warna tema: ${cached.payload.theme.color}`,
+        `tanggal auth: ${cached.payload.date} WIB`,
       ];
       return;
     }
@@ -347,7 +461,8 @@
         return;
       }
 
-      saveCachedPayload(payload);
+      touchCache(cache, payload);
+      rememberLastAccount(payload.reseller_code);
       data = payload;
       phase = "ready";
       debugLines = [

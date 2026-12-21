@@ -35,9 +35,9 @@ Vercel auto-detects Vite, the `api/` directory, and root Routing Middleware:
    the handshake in a browser and check both schemes plus ~390px width with no console errors.
    Opening `/` without a header (or with a `401` / upstream lookup `502` from `/api/qris`) serves
   the "Belum terdaftar" state with the **Daftar QRIS** link in a new tab; opening the QR image and
-  going back (or reloading) renders the cached `localStorage` payload without re-calling `/api/qris`,
-  and an entry untouched for 6 days is removed. Hold or tap the heading five times to reveal
-  developer metadata.
+  going back (or reloading) renders the tab's cached `localStorage` payload without re-calling
+  `/api/qris`, an entry untouched for 6 days is removed, and another valid account gets its own
+  cache entry keyed by idmember. Hold or tap the heading five times to reveal developer metadata.
 
 Environment variable changes require a redeploy/new deployment to take effect.
 

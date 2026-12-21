@@ -192,13 +192,19 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
   reseller code, date, and theme color.
 - **SPA auth + UI.** Parent navigation to `/` carries `Authorization: ENC ...`; `middleware.ts`
   rewrites root to `api/entry.ts`, which escapes/injects it into the
-  `<meta name="daily-checkin-auth">` placeholder (`__DAILY_CHECKIN_AUTH__`) with `no-store`.
-  `src/App.svelte` treats missing/placeholder as absent, validates and caches the whitelisted QRIS
-  payload (including theme color) in `localStorage` (`qris-payload` = `{payload,lastUsedAt}`) with
-  a 6-day sliding inactivity TTL. A valid cache renders before auth/fetch and refreshes
-  `lastUsedAt`; expired/invalid entries are removed and fall through to auth/fetch (or the
-  registration state). Never store the ENC header/token; persistent storage holds only the
-  validated whitelisted payload. Normal UI presents the user's QRIS and shows no ENC, lookup, or
+  `<meta name="daily-checkin-auth">` placeholder (`__DAILY_CHECKIN_AUTH__`) with `no-store`, and
+  decrypts valid auth to inject `payload.idmember` into the
+  `<meta name="daily-checkin-account">` placeholder (`__DAILY_CHECKIN_ACCOUNT__`).
+  `src/App.svelte` treats missing/placeholder as absent, validates and caches whitelisted QRIS
+  payloads (including theme color) in `localStorage` under `qris-payloads` as a map keyed by
+  `idmember` (`payload.reseller_code`); each entry is `{payload,lastUsedAt}` with a 6-day sliding
+  inactivity TTL. With meta auth and account present, a valid cache for that account renders
+  without `/api/qris` and refreshes `lastUsedAt`; a cache miss for an authenticated account calls
+  `/api/qris`. Without meta auth (back/reload), the app uses the tab-scoped `qris-last-account`
+  (falling back to the newest valid cache) so the previous account still renders. Expired/invalid
+  entries are removed, and legacy `qris-payload` migrates into the map. Never store the ENC
+  header/token; persistent storage holds only validated whitelisted payloads. Normal UI presents
+  the user's QRIS and shows no ENC, lookup, or
   developer metadata; auth failures (missing/placeholder header, `401`, or upstream lookup `502`)
   show a "Belum terdaftar" state with a **Daftar QRIS** button opening
   `https://portalmitra.akunqu.com/api/qris-pendaftaran/c9411d6beac6b676955c6e92f25405840afe/?newbrowser=ok`

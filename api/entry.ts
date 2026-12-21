@@ -1,6 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { injectAuthorizationHtml } from "../server/entry.js";
+import {
+  injectAccountHtml,
+  injectAuthorizationHtml,
+  resolveAccount,
+} from "../server/entry.js";
 
 export default {
   async fetch(request: Request): Promise<Response> {
@@ -24,17 +28,19 @@ export default {
       });
     }
 
-    return new Response(
-      injectAuthorizationHtml(template, request.headers.get("authorization")),
-      {
-        status: 200,
-        headers: {
-          "Content-Type": "text/html; charset=utf-8",
-          "Cache-Control": "no-store",
-          Vary: "Authorization",
-          "X-Content-Type-Options": "nosniff",
-        },
-      },
+    const authorization = request.headers.get("authorization");
+    const html = injectAccountHtml(
+      injectAuthorizationHtml(template, authorization),
+      resolveAccount(authorization, process.env),
     );
+    return new Response(html, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        Vary: "Authorization",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   },
 };
