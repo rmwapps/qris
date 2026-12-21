@@ -6,41 +6,51 @@ database, or touches production.
 
 ## Layout
 
-Client-only Vite SPA. Source lives in `src/` with `index.html`; the production artifact is `dist/`
-(gitignored, rebuildable). There is no server process, database, or runtime state. Agent-loop state
-lives in `memory/` (committed JSON, empty until configured) and `.agents/live/` (untracked).
+Vite SPA in `src/` (production artifact `dist/`, gitignored, rebuildable) plus one Node.js Vercel
+Function at `api/qris.ts`, importing ENC crypto helpers from `server/enc-auth.ts`. No database,
+server process, or runtime state. Vercel secrets are `X_API_EMAIL`, `X_API_KEY`, and
+`ENC_DECRYPTION_KEYS`; the upstream `X-Merchant-ID` is the decrypted `payload.idmember`. Agent-loop
+state lives in `memory/` (committed JSON, empty until configured) and `.agents/live/` (untracked).
 
 ## Deploying
 
-No deploy target is configured yet. When one is chosen:
+Vercel auto-detects Vite and the `api/` directory:
 
 1. Run `bash scripts/check_gate.sh` on the exact commit being deployed.
-2. Build with `npm ci && npm run build`.
-3. Publish the contents of `dist/` to the static host.
-4. Smoke-test with `npm run preview` and a browser check of the workspace (tabs, save toast) with
-   an empty console.
+2. In Vercel, set `X_API_EMAIL`, `X_API_KEY`, and `ENC_DECRYPTION_KEYS` as Secrets for the target
+   environment. Do not set `VITE_*` or expose them to the client.
+3. Deploy the commit (Git integration or `vercel deploy` after `vercel link`). Vercel builds with
+   `npm run build`, serves `dist/`, and deploys `api/qris.ts` as `/api/qris`.
+4. Smoke-test: run `npx vercel dev` locally or call the preview URL with a valid ENC header and
+   verify `200`, `Cache-Control: no-store`, the expected theme color, and the QR image; open the
+   SPA with the handshake meta tag in a browser and check both schemes plus ~390px width with no
+   console errors.
+
+Environment variable changes require a redeploy/new deployment to take effect.
 
 ## Rollback
 
-Redeploy the previous `dist/` artifact or rebuild the previous commit with `npm ci && npm run build`.
-No data or schema is attached to a deployment.
+Redeploy the previous deployment from Vercel or revert the commit and redeploy. No schema or data
+migration is attached; repository changes are reversible with git.
 
 ## Backups
 
-Source and committed memory live in git; push to a remote once one exists. `.env` is untracked and
-must be backed up by its owner if the embedding key is not stored elsewhere. No runtime data to back up.
+Source and committed memory live in git. `.env` / `.env.local` are untracked; back up the Vercel
+secret values in the team's secret store. The function has no persistent runtime data.
 
 ## Destructive commands
 
 - `rm -rf dist node_modules` — safe, both are rebuilt by `npm install` / `npm run build`.
 - `git reset --hard`, `git clean -fdx` — discard local work, including `.env` and `.agents/live/`
   claims; check `bun run live` and confirm no other session is active first.
-- Never commit `.env` or `.agents/live/` (both are ignored by `.gitignore`).
+- Never commit `.env`, `.env.local`, or `.agents/live/` (ignored by `.gitignore`).
 
 ## Observability and smoke tests
 
-Local proof: `bash scripts/check_gate.sh` is green, `npm run dev` serves the page, and the browser
-console has no errors while exercising the workspace. There is no production telemetry or logging.
+The function returns no-store JSON and logs nothing sensitive; upstream failures surface as generic
+`502`, invalid/expired ENC headers as `401`, and missing server configuration as `500`. Local proof:
+`bash scripts/check_gate.sh` green, `bun test tests` for ENC/API behavior, and browser verification
+of the SPA with a mocked or real `/api/qris`. There is no database or production telemetry.
 
 Memory commands (`bun run memread`/`memwrite`) require `MEMORY_EMBED_*` in `.env`; without them they
 exit 1 by design.

@@ -7,12 +7,13 @@ which one to load. Facts that can go stale carry the date they were recorded.
 ## Ground rules
 
 - **Stack and style.** Vite 8 + Svelte 5 runes + TypeScript + Tailwind CSS v4 + UI SDK
-  (`@ui-sdk/svelte`, `@ui-sdk/core` beta). Visible surfaces use the tokens in `src/app.css` and UI
-  SDK parts from `@ui-sdk/svelte/*`, styled with Tailwind utilities and state attributes; never
+  (`@ui-sdk/svelte`, `@ui-sdk/core` beta), plus a Node.js Vercel Function in `api/qris.ts` with
+  shared crypto helpers in `server/`. Visible surfaces use the tokens in `src/app.css` and UI SDK
+  parts from `@ui-sdk/svelte/*`, styled with Tailwind utilities and state attributes; never
   hand-roll ARIA widgets (`role="dialog"`, `role="tablist"`, etc.).
 - **One gate.** `bash scripts/check_gate.sh` runs everything a change must pass, in the order that
-  fails fastest: `npm run check`, `npm run build`, then `bun test scripts/memory scripts/live`. It
-  is the only definition of green; a change may not add to its failures.
+  fails fastest: `npm run check`, `npm run build`, then `bun test scripts/memory scripts/live tests`.
+  It is the only definition of green; a change may not add to its failures.
 - **Loop first.** Before reading, `bun run memread "<task>"`; plan freely, then before editing
   `bun run claim "<globs>" "<task>"` (waits up to five minutes for an overlapping claim, then
   exits 1 with `OVERLAP (same paths)`); on hand-back, `bun run release "<what landed>"`. Memory
@@ -28,11 +29,13 @@ Tailwind CSS 4.3.x, UI SDK 0.1.0-beta.26.
 
 | Task | Command |
 | --- | --- |
-| Dev server | `npm run dev` (default http://localhost:5173) |
-| Type/static check | `npm run check` (`svelte-check` + `tsc -p tsconfig.node.json`) |
+| Dev server | `npm run dev` (SPA only, default http://localhost:5173) |
+| Full-stack dev | `npx vercel dev` (Vercel CLI login; serves `api/qris.ts`) |
+| Type/static check | `npm run check` (`svelte-check` + `tsc -p tsconfig.node.json`, includes API/server) |
 | Production build | `npm run build` (outputs `dist/`) |
 | Preview build | `npm run preview` |
 | Gate | `bash scripts/check_gate.sh` |
+| API/ENC tests | `bun test tests` |
 | Loop tests only | `bun test scripts/memory scripts/live` |
 
 - **Agent memory** (`scripts/memory/mem.ts`): `bun run memwrite`, `memread`, `memedit`,
@@ -45,6 +48,9 @@ Tailwind CSS 4.3.x, UI SDK 0.1.0-beta.26.
   `claim` waits `LIVE_WAIT_SEC` (300s) before exiting 1. `LIVE_TTL_MIN > 0` restores an idle expiry.
 - **Platform.** Windows with Git Bash: pass absolute paths to Bun as `E:/...` or `C:/...`, not
   `/e/...`. Browser checks run against the Vite dev server (help: `npm run dev -- --port 5183`).
+- **Vercel Function secrets.** `X_API_EMAIL`, `X_API_KEY`, and `ENC_DECRYPTION_KEYS` are
+  server-only; `X-Merchant-ID` comes from decrypted `payload.idmember`. Never log or return the
+  Authorization header, brand secrets, decrypted token, or upstream raw body.
 
 ## Workflow
 
@@ -57,7 +63,7 @@ Tailwind CSS 4.3.x, UI SDK 0.1.0-beta.26.
 3. **After every merge:** tick `tasks.md`, append the execution log with SHAs and real numbers,
    fix stale docs in the same commit, and write a memory only for a fact no file states.
 
-Migrations: none. This is a client-only SPA with no database or persisted schema.
+Migrations: none. There is no database or persisted schema; the Vercel Function is stateless.
 
 Versioning: `package.json` starts at `0.0.0`; while pre-1.0 bump patch for fixes and minor for
 visible features, and keep `package-lock.json` in the same commit.

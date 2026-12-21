@@ -13,6 +13,6 @@ step "build"
 bun run build
 
 step "loop tests"
-bun test scripts/memory scripts/live
+bun test scripts/memory scripts/live tests
 
 printf '\nall checks passed\n'

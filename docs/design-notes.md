@@ -40,8 +40,31 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
   `references/done.md`, and `references/report-a-bug.md`. **Why:** the skills CLI installed the
   upstream 7,146-character file, which exceeds the repository ceiling. **Trap:** running
   `npx skills update` reinstalls the upstream file; re-apply the split and keep the references.
-- **Epimetheus managed vs repo-owned files.** `.agents/skills/**`, `scripts/memory/**`, and
-  `scripts/live/**` are refreshed by `bun <epimetheus-skill>/scripts/bootstrap.ts . --update`;
-  `AGENTS.md`, `docs/**`, `scripts/check_gate.sh`, and `package.json` edits are repo-owned. **Trap:**
-  putting repo-specific rules in a managed skill loses them on update; put them in a repo-owned skill
-  or `AGENTS.md` instead.
+ - **Epimetheus managed vs repo-owned files.** `.agents/skills/**`, `scripts/memory/**`, and
+   `scripts/live/**` are refreshed by `bun <epimetheus-skill>/scripts/bootstrap.ts . --update`;
+   `AGENTS.md`, `docs/**`, `scripts/check_gate.sh`, and `package.json` edits are repo-owned. **Trap:**
+   putting repo-specific rules in a managed skill loses them on update; put them in a repo-owned skill
+   or `AGENTS.md` instead.
+- **ENC authorization stays in the Node Vercel Function.** `api/qris.ts` imports
+   `server/enc-auth.ts`, which verifies HMAC-SHA3-512 before AES-256-CBC/RSA-OAEP-SHA1 decryption
+   and enforces the 300-second timestamp window. **Why:** brand secrets and the decrypted token
+   must never reach the browser, and Node's `crypto` provides SHA3-512 that browser Web Crypto
+   lacks. **Trap:** moving decryption into the SPA or an Edge runtime breaks the protocol or leaks
+   secrets; never log the Authorization header, secrets, or payload.
+- **`X-Merchant-ID` is dynamic, not an env secret.** The function sends decrypted
+   `payload.idmember` as the upstream `X-Merchant-ID`, which is how the reseller code selects the
+   QRIS record; `X_API_EMAIL` and `X_API_KEY` remain Vercel secrets. **Why:** a static merchant ID
+   would ignore the authenticated request. **Trap:** treating `X-Merchant-ID` as a fixed env var
+   returns the wrong merchant or makes `idmember` unused.
+- **Theme color comes from the matched decryption key.** `ENC_DECRYPTION_KEYS` entries are
+   `<6-hex><base64 brand secret>`; the first HMAC match supplies `theme.color`, which the SPA sets
+   as inline `--accent` on `.qr-themed`; derived `--accent-soft` and `--accent-line` are declared
+   on that same element. **Why:** one deployment serves multiple brands/resellers and the card
+   should visually identify which key authenticated it. **Trap:** computing derived tokens on
+   `:root` ignores the per-request override; and never use the dynamic accent for text or the
+   focus ring because arbitrary hex colors can fail 3:1/4.5:1 contrast.
+- **SPA auth arrives through `<meta name="daily-checkin-auth">`.** The handshake injects the full
+   ENC header; `src/App.svelte` reads it on load and replays it to same-origin `/api/qris`. **Why:**
+   browser navigation cannot attach a custom `Authorization` header to a static page. **Trap:**
+   putting the header in the URL leaks it into logs/history; keep it out of query strings and do
+   not add wildcard CORS.

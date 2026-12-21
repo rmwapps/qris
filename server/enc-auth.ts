@@ -1,0 +1,230 @@
+import {
+  constants,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  createPrivateKey,
+  privateDecrypt,
+  timingSafeEqual,
+} from "node:crypto";
+
+const IV_BYTES = 16;
+const HMAC_BYTES = 64;
+const AES_KEY_BYTES = 32;
+const MAX_AUTH_AGE_SECONDS = 300;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
+
+export class ConfigError extends Error {}
+export class AuthError extends Error {}
+
+export interface ConfiguredSecret {
+  color: string;
+  iv: Buffer;
+  expectedHmac: Buffer;
+  ciphertext: Buffer;
+}
+
+export interface AuthorizedPayload {
+  idmember: string;
+  token: string;
+  date: string;
+  [key: string]: unknown;
+}
+
+export interface AuthorizedResult {
+  payload: AuthorizedPayload;
+  color: string;
+}
+
+function decodeBase64(value: string, strict: boolean): Buffer {
+  if (strict) {
+    const normalized = value.trim();
+    if (
+      normalized.length === 0 ||
+      normalized.length % 4 !== 0 ||
+      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
+        normalized,
+      )
+    ) {
+      throw new Error("invalid base64");
+    }
+    return Buffer.from(normalized, "base64");
+  }
+
+  const compact = value.replace(/\s+/g, "");
+  const match = /^([A-Za-z0-9+/]*)(={0,2})$/.exec(compact);
+  if (!match || match[1].length % 4 === 1) {
+    throw new Error("invalid base64");
+  }
+  const body = match[1];
+  const existingPadding = match[2].length;
+  if (existingPadding > 0 && (body.length + existingPadding) % 4 !== 0) {
+    throw new Error("invalid base64");
+  }
+  return Buffer.from(
+    body + "=".repeat((4 - (body.length % 4)) % 4),
+    "base64",
+  );
+}
+
+export function parseConfiguredSecrets(
+  raw: string | undefined,
+): ConfiguredSecret[] {
+  if (!raw || !raw.trim()) {
+    throw new ConfigError("ENC_DECRYPTION_KEYS is not set");
+  }
+
+  const secrets: ConfiguredSecret[] = [];
+  for (const entry of raw.split(",")) {
+    const trimmed = entry.trim();
+    const match = /^([0-9a-fA-F]{6})([A-Za-z0-9+/]+={0,2})$/.exec(trimmed);
+    if (!match) {
+      throw new ConfigError("invalid ENC_DECRYPTION_KEYS entry");
+    }
+
+    let blob: Buffer;
+    try {
+      blob = decodeBase64(match[2], true);
+    } catch {
+      throw new ConfigError("invalid ENC_DECRYPTION_KEYS entry");
+    }
+
+    // Brand secret blob: 16-byte IV, 64-byte HMAC, then AES-CBC ciphertext.
+    if (blob.length <= IV_BYTES + HMAC_BYTES) {
+      throw new ConfigError("invalid brand secret");
+    }
+    const ciphertext = blob.subarray(IV_BYTES + HMAC_BYTES);
+    if (ciphertext.length === 0 || ciphertext.length % 16 !== 0) {
+      throw new ConfigError("invalid brand secret");
+    }
+
+    secrets.push({
+      color: `#${match[1].toLowerCase()}`,
+      iv: blob.subarray(0, IV_BYTES),
+      expectedHmac: blob.subarray(IV_BYTES, IV_BYTES + HMAC_BYTES),
+      ciphertext,
+    });
+  }
+  return secrets;
+}
+
+function parseAuthorizationHeader(header: string | null): {
+  key: Buffer;
+  signature: Buffer;
+} {
+  if (!header || !header.startsWith("ENC ")) {
+    throw new AuthError("unsupported authorization scheme");
+  }
+
+  const rest = header.slice(4);
+  const field = (name: string): string => {
+    const match = new RegExp(`(?:^|[\\s,])${name}="([^"]*)"`).exec(rest);
+    if (!match) {
+      throw new AuthError("malformed authorization header");
+    }
+    return match[1];
+  };
+
+  let key: Buffer;
+  let signature: Buffer;
+  try {
+    key = decodeBase64(field("Key"), false);
+    signature = decodeBase64(field("Signature"), false);
+  } catch {
+    throw new AuthError("malformed authorization header");
+  }
+  if (key.length === 0 || signature.length === 0) {
+    throw new AuthError("malformed authorization header");
+  }
+  return { key, signature };
+}
+
+function validatePayload(value: unknown): AuthorizedPayload {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new AuthError("invalid payload");
+  }
+  const record = value as Record<string, unknown>;
+  const { idmember, token, date } = record;
+  if (
+    typeof idmember !== "string" ||
+    idmember.trim() === "" ||
+    typeof token !== "string" ||
+    token.trim() === "" ||
+    typeof date !== "string" ||
+    !DATE_PATTERN.test(date)
+  ) {
+    throw new AuthError("invalid payload");
+  }
+  return record as AuthorizedPayload;
+}
+
+function isFresh(date: string, now: Date): boolean {
+  const timestamp = Date.parse(`${date.replace(" ", "T")}Z`);
+  if (Number.isNaN(timestamp)) {
+    return false;
+  }
+  return (
+    Math.abs(now.getTime() - timestamp) <= MAX_AUTH_AGE_SECONDS * 1000
+  );
+}
+
+export function decryptAuthorization(
+  header: string | null,
+  secrets: ConfiguredSecret[],
+  now: Date = new Date(),
+): AuthorizedResult {
+  const { key, signature } = parseAuthorizationHeader(header);
+
+  // Everluck-compatible derivation: SHA-512 -> lowercase hex -> base64 decode.
+  const hmacKey = Buffer.from(
+    createHash("sha512").update(key).digest("hex"),
+    "base64",
+  );
+  const aesKey = Buffer.alloc(AES_KEY_BYTES);
+  key.copy(aesKey, 0, 0, Math.min(key.length, AES_KEY_BYTES));
+
+  const matched = secrets.find((candidate) => {
+    const mac = createHmac("sha3-512", hmacKey)
+      .update(candidate.ciphertext)
+      .digest();
+    return (
+      mac.length === candidate.expectedHmac.length &&
+      timingSafeEqual(mac, candidate.expectedHmac)
+    );
+  });
+  if (!matched) {
+    throw new AuthError("invalid authorization");
+  }
+
+  let privateKeyPem: string;
+  try {
+    const decipher = createDecipheriv("aes-256-cbc", aesKey, matched.iv);
+    privateKeyPem = Buffer.concat([
+      decipher.update(matched.ciphertext),
+      decipher.final(),
+    ]).toString("utf8");
+  } catch {
+    throw new AuthError("invalid authorization");
+  }
+
+  let payload: AuthorizedPayload;
+  try {
+    const privateKey = createPrivateKey(privateKeyPem);
+    const plaintext = privateDecrypt(
+      {
+        key: privateKey,
+        padding: constants.RSA_PKCS1_OAEP_PADDING,
+        oaepHash: "sha1",
+      },
+      signature,
+    );
+    payload = validatePayload(JSON.parse(plaintext.toString("utf8")));
+  } catch {
+    throw new AuthError("invalid authorization");
+  }
+
+  if (!isFresh(payload.date, now)) {
+    throw new AuthError("stale authorization");
+  }
+  return { payload, color: matched.color };
+}

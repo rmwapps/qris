@@ -159,14 +159,31 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
 
 - **Stack.** Vite 8, Svelte 5 (runes mode only: `$state`, `$derived`, `$props`), TypeScript,
   Tailwind CSS v4 via `@tailwindcss/vite`, and UI SDK (`@ui-sdk/svelte` + `@ui-sdk/core`, beta).
-  `src/App.svelte` is the single-page workspace; there is no backend yet.
-- **Commands.** `npm run dev`, `npm run check` (svelte-check + tsc), `npm run build`,
-  `npm run preview`. Bun 1.4 is used for the Epimetheus scripts (`mem*`, `claim`, `live`, `release`)
-  and loop tests; app packages use npm.
+  `src/App.svelte` is the QRIS display; `api/qris.ts` is a Node.js Vercel Function
+  (`GET /api/qris`) importing pure ENC crypto from `server/enc-auth.ts`. No database or state.
+- **Commands.** `npm run dev`, `npm run check` (svelte-check + tsc, includes `api/` and `server/`),
+  `npm run build`, `npm run preview`. Bun 1.4 is used for the Epimetheus scripts (`mem*`, `claim`,
+  `live`, `release`) and tests; app packages use npm. `npm run dev` serves only the SPA; use
+  `npx vercel dev` for local `/api/qris`.
 - **Styling.** Global CSS lives in `src/app.css`. Keep UI SDK imports in this order:
   `@import "@ui-sdk/core/layer.css";` first, then `@import "tailwindcss";`, then
   `@import "@ui-sdk/core/web.css" layer(components);`. Theme colors are Tailwind `@theme inline`
-  tokens backed by `light-dark()` in `:root`; both color schemes must stay legible.
+  tokens backed by `light-dark()` in `:root`; both color schemes must stay legible. QRIS accent
+  comes from the API's `theme.color` via inline `--accent` on `.qr-themed`; derived tokens live on
+  that element. Do not use the dynamic accent for body text or focus rings (contrast is not
+  guaranteed); UI SDK focus/control tokens keep the accessible defaults.
+- **ENC entry point.** `api/qris.ts` decrypts the `Authorization: ENC ...` header exactly per
+  `enc-authorization-decryption.md`: verify HMAC-SHA3-512 before AES-256-CBC, RSA-OAEP SHA-1,
+  enforce the 300-second UTC timestamp window, never log or return the header, secrets, decrypted
+  token, or raw upstream body. Send decrypted `payload.idmember` as upstream `X-Merchant-ID`;
+  `X_API_EMAIL`, `X_API_KEY`, `ENC_DECRYPTION_KEYS` are server-only Vercel secrets
+  (`ENC_DECRYPTION_KEYS` is comma-separated `<6-hex-color><strict-base64-secret>`; first HMAC
+  match wins). Responses are `Cache-Control: no-store`; expose only whitelisted result fields,
+  reseller code, date, and theme color.
+- **SPA auth + UI.** `src/App.svelte` reads the handshake's
+  `<meta name="daily-checkin-auth" content="ENC ...">` and calls same-origin `/api/qris`; never put
+  auth in URLs. Show loading, error/retry, and success states with the QRIS image; use UI SDK
+  `Button` for actions and semantic markup for display.
 - **UI SDK.** Build interfaces from UI SDK parts (`Tabs`, `Select`, `Field`, `Input`, `Switch`,
   `Button`, `Dialog`, `Toast`, …), not hand-rolled ARIA widgets. Before using ui-sdk, follow the
   `ui-sdk` skill and read `node_modules/@ui-sdk/svelte/docs/llms.txt`. To build a new component,
@@ -174,6 +191,8 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
   it. Style parts through Tailwind utilities, `data-slot`, and state attributes.
 - **UI verification.** A visible UI change is verified in a real browser: both color schemes, a
   desktop width and ~390px mobile with no horizontal overflow, and an empty console error list.
+  Verify the seeded meta-tag auth path against a mocked `/api/qris` when real secrets are absent.
+  Run `bun test tests` for ENC/API behavior.
 - **Memory configuration.** `.env` is untracked; copy `.env.example` and set `MEMORY_EMBED_*`
   (endpoint, model, API key) before using `bun run memread`/`memwrite`. Without a model every memory
   command exits 1 — a setup error, not an empty store.

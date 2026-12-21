@@ -1,614 +1,370 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { Button } from "@ui-sdk/svelte/button";
-  import {
-    Dialog,
-    DialogBackdrop,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogTitle,
-    DialogTrigger,
-  } from "@ui-sdk/svelte/dialog";
-  import { Field, FieldDescription, FieldLabel } from "@ui-sdk/svelte/field";
-  import { Input, InputClear, InputGroup } from "@ui-sdk/svelte/input";
-  import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectItemIndicator,
-    SelectTrigger,
-    SelectValue,
-  } from "@ui-sdk/svelte/select";
-  import { Switch, SwitchThumb } from "@ui-sdk/svelte/switch";
-  import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/svelte/tabs";
-  import {
-    Toast,
-    ToastClose,
-    ToastDescription,
-    ToastRegion,
-    ToastTitle,
-    createToaster,
-  } from "@ui-sdk/svelte/toast";
 
-  type Environment = "production" | "staging" | "sandbox";
-
-  const environments: {
-    value: Environment;
-    label: string;
-    hint: string;
-  }[] = [
-    {
-      value: "production",
-      label: "Production",
-      hint: "Serves live traffic",
-    },
-    { value: "staging", label: "Staging", hint: "Pre-release checks" },
-    { value: "sandbox", label: "Sandbox", hint: "Local testing" },
-  ];
-
-  const features = [
-    {
-      tag: "Svelte 5",
-      title: "Runes all the way down",
-      body: "$state holds the workspace, $derived computes the preview, and props stay typed in TypeScript.",
-      code: "const ready = $derived(trimmed.length > 0 && validUrl)",
-    },
-    {
-      tag: "Tailwind CSS v4",
-      title: "Theme tokens in CSS",
-      body: "Colors live in @theme and follow the system color scheme through light-dark().",
-      code: '@import "tailwindcss";',
-    },
-    {
-      tag: "UI SDK",
-      title: "Behaviors you don't rebuild",
-      body: "Tabs, Select, Dialog, Switch, Field, Button and Toast handle keyboard, focus, dismissal and ARIA.",
-      code: 'import { Dialog } from "@ui-sdk/svelte/dialog"',
-    },
-  ];
-
-  let linkName = $state("Checkout Jakarta");
-  let endpoint = $state("https://pay.example.com/qris");
-  let environment = $state<Environment>("production");
-  let requireAuth = $state(true);
-  let autoRedirect = $state(false);
-  let draftName = $state("");
-  let savedAt = $state<string | null>(null);
-
-  const trimmedName = $derived(linkName.trim());
-  const activeEnvironment = $derived(
-    environments.find((item) => item.value === environment) ?? environments[0],
-  );
-  const slug = $derived(
-    trimmedName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "untitled",
-  );
-  const looksLikeUrl = $derived(/^https:\/\/\S+$/.test(endpoint.trim()));
-  const ready = $derived(trimmedName.length > 0 && looksLikeUrl);
-
-  const toaster = createToaster();
-  onDestroy(() => toaster.dismiss());
-
-  async function saveLink() {
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    savedAt = new Date().toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    toaster.success("Link saved", {
-      description: `${trimmedName} is ready for ${activeEnvironment.label.toLowerCase()}.`,
-    });
+  interface QrisResult {
+    nama: string;
+    merchant: string;
+    status: string;
+    nmid: string;
+    url: string;
   }
 
-  function resetLink() {
-    linkName = "Checkout Jakarta";
-    endpoint = "https://pay.example.com/qris";
-    environment = "production";
-    requireAuth = true;
-    autoRedirect = false;
-    savedAt = null;
+  interface QrisView {
+    reseller_code: string;
+    date: string;
+    theme: { color: string };
+    result: QrisResult;
   }
 
-  function handleDialogOpenChange(
-    open: boolean,
-    details: { returnValue?: string },
-  ) {
-    if (open) {
-      draftName = "";
+  interface LoadFailure {
+    title: string;
+    message: string;
+    retry: boolean;
+  }
+
+  let phase = $state<"loading" | "ready" | "error">("loading");
+  let data = $state<QrisView | null>(null);
+  let failure = $state<LoadFailure | null>(null);
+  let controller: AbortController | null = null;
+
+  const accent = $derived(data?.theme.color ?? null);
+  const pageStyle = $derived(accent ? `--accent: ${accent};` : undefined);
+  const qrUrl = $derived(data?.result.url ?? "");
+  const imageAlt = $derived(
+    data
+      ? `QRIS ${data.result.merchant} untuk ${data.result.nama}`
+      : "QRIS code",
+  );
+
+  function isQrisView(value: unknown): value is QrisView {
+    if (typeof value !== "object" || value === null) return false;
+    const record = value as Record<string, unknown>;
+    const theme = record.theme;
+    const result = record.result;
+    if (typeof record.reseller_code !== "string") return false;
+    if (typeof record.date !== "string") return false;
+    if (typeof theme !== "object" || theme === null) return false;
+    if (typeof result !== "object" || result === null) return false;
+    const color = (theme as Record<string, unknown>).color;
+    if (typeof color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(color)) {
+      return false;
+    }
+    const qr = result as Record<string, unknown>;
+    return (
+      typeof qr.nama === "string" &&
+      typeof qr.merchant === "string" &&
+      typeof qr.status === "string" &&
+      typeof qr.nmid === "string" &&
+      typeof qr.url === "string" &&
+      qr.url.startsWith("https://")
+    );
+  }
+
+  async function load(): Promise<void> {
+    controller?.abort();
+    const current = new AbortController();
+    controller = current;
+    phase = "loading";
+    failure = null;
+    data = null;
+
+    const authorization = document
+      .querySelector<HTMLMetaElement>('meta[name="daily-checkin-auth"]')
+      ?.content.trim();
+    if (!authorization) {
+      failure = {
+        title: "Authorization not available",
+        message:
+          "Open this page through the handshake that injects the ENC authorization meta tag.",
+        retry: false,
+      };
+      phase = "error";
+      controller = null;
       return;
     }
 
-    if (details.returnValue === "create" && draftName.trim()) {
-      linkName = draftName.trim();
-      savedAt = null;
-      toaster.success("Link created", {
-        description: `“${linkName}” is loaded in the workspace.`,
+    try {
+      const response = await fetch("/api/qris", {
+        headers: {
+          Authorization: authorization,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        signal: current.signal,
       });
+      if (current.signal.aborted) return;
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          failure = {
+            title: "Authorization not accepted",
+            message:
+              "The ENC header could not be verified or has expired. Re-run the handshake and try again.",
+            retry: true,
+          };
+        } else if (response.status === 500) {
+          failure = {
+            title: "Service not configured",
+            message:
+              "The QRIS function is missing its server secrets. Check the Vercel environment variables.",
+            retry: false,
+          };
+        } else {
+          failure = {
+            title: "QRIS lookup unavailable",
+            message:
+              "The upstream QRIS service did not return a usable result. Try again in a moment.",
+            retry: true,
+          };
+        }
+        phase = "error";
+        return;
+      }
+
+      const payload: unknown = await response.json();
+      if (current.signal.aborted) return;
+      if (!isQrisView(payload)) {
+        failure = {
+          title: "Unexpected response",
+          message: "The QRIS function returned data this page cannot display.",
+          retry: true,
+        };
+        phase = "error";
+        return;
+      }
+
+      data = payload;
+      phase = "ready";
+    } catch {
+      if (current.signal.aborted) return;
+      failure = {
+        title: "Could not load QRIS",
+        message: "Check the connection and try again.",
+        retry: true,
+      };
+      phase = "error";
+    } finally {
+      if (controller === current) controller = null;
     }
   }
+
+  onMount(() => {
+    void load();
+  });
+  onDestroy(() => controller?.abort());
 </script>
 
-<div class="relative min-h-dvh overflow-x-clip bg-canvas text-ink">
+<div
+  class="qr-themed relative min-h-dvh overflow-x-clip bg-canvas text-ink"
+  style={pageStyle}
+>
   <div
-    class="hero-glow pointer-events-none absolute inset-x-0 top-0 h-[540px] opacity-90"
+    class="qr-aurora pointer-events-none absolute inset-x-0 top-0 h-[420px]"
     aria-hidden="true"
   ></div>
 
-  <header
-    class="sticky top-0 z-40 border-b border-line bg-canvas/85 backdrop-blur-md"
-  >
-    <div
-      class="relative mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8"
+  <div class="relative z-10 flex min-h-dvh flex-col">
+    <header
+      class="mx-auto flex w-full max-w-xl items-center justify-between gap-3 px-5 pt-5 sm:px-6"
     >
-      <a href="/" class="flex items-center gap-2.5 no-underline">
+      <div class="flex items-center gap-2.5">
         <span
-          class="grid size-8 place-items-center rounded-xl bg-brand text-brand-ink shadow-sm"
+          class="grid size-8 place-items-center rounded-xl bg-accent-soft text-ink ring-1 ring-accent-line"
+          aria-hidden="true"
         >
           <svg
-            class="size-4.5"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
-            <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
-          </svg>
-        </span>
-        <span class="text-sm font-semibold tracking-tight text-ink">
-          QRIS URL
-        </span>
-        <span
-          class="rounded-full border border-line bg-panel px-2 py-0.5 text-[11px] font-medium text-ink-muted"
-        >
-          starter
-        </span>
-      </a>
-
-      <nav class="flex items-center gap-1 text-sm">
-        <a
-          class="hidden rounded-lg px-3 py-2 font-medium text-ink-muted no-underline transition-colors hover:bg-panel-strong hover:text-ink sm:inline-flex"
-          href="#stack"
-        >
-          Stack
-        </a>
-        <a
-          class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 font-medium text-ink-muted no-underline transition-colors hover:bg-panel-strong hover:text-ink"
-          href="https://github.com/vercel-labs/ui"
-          target="_blank"
-          rel="noreferrer"
-        >
-          vercel-labs/ui
-          <svg
-            class="size-3.5"
+            class="size-4"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
             stroke-width="2"
             stroke-linecap="round"
             stroke-linejoin="round"
-            aria-hidden="true"
           >
-            <path d="M7 17 17 7" />
-            <path d="M7 7h10v10" />
+            <rect width="5" height="5" x="3" y="3" rx="1"></rect>
+            <rect width="5" height="5" x="16" y="3" rx="1"></rect>
+            <rect width="5" height="5" x="3" y="16" rx="1"></rect>
+            <path d="M21 16h-3a2 2 0 0 0-2 2v3"></path>
+            <path d="M21 21v.01"></path>
+            <path d="M12 7v3a2 2 0 0 1-2 2H7"></path>
+            <path d="M3 12h.01"></path>
+            <path d="M12 3h.01"></path>
+            <path d="M12 16v.01"></path>
+            <path d="M16 12h1"></path>
+            <path d="M21 12v.01"></path>
+            <path d="M12 21v-1"></path>
           </svg>
-        </a>
-      </nav>
-    </div>
-  </header>
-
-  <main class="relative z-10 mx-auto max-w-6xl px-5 pb-8 sm:px-8">
-    <section
-      class="grid items-center gap-12 py-12 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-14 lg:py-20"
-    >
-      <div class="flex flex-col items-start gap-6">
-        <span
-          class="inline-flex items-center gap-2 rounded-full border border-line bg-panel/80 px-3 py-1 text-xs font-medium text-ink-muted backdrop-blur"
-        >
-          <span class="size-1.5 rounded-full bg-brand" aria-hidden="true"></span>
-          Vite 8 · Svelte 5 · Tailwind v4 · UI SDK
         </span>
-
-        <div class="flex flex-col gap-4">
-          <h1
-            class="text-balance text-4xl font-semibold tracking-tight text-ink sm:text-5xl sm:leading-[1.08]"
-          >
-            A behavior-first starter for your next
-            <span class="text-brand">interface.</span>
-          </h1>
-          <p class="max-w-xl text-pretty text-base leading-7 text-ink-muted">
-            Vite, Svelte 5 runes, Tailwind CSS v4 and the UI SDK Svelte adapter
-            wired together. The link workspace is live: edit a field, flip a
-            switch, or save to fire a toast.
-          </p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-3">
-          <Dialog onOpenChange={handleDialogOpenChange}>
-            <DialogTrigger data-variant="solid">New link</DialogTrigger>
-            <DialogBackdrop />
-            <DialogContent>
-              <div class="flex flex-col gap-1.5">
-                <DialogTitle class="text-lg font-semibold tracking-tight">
-                  Create a link
-                </DialogTitle>
-                <DialogDescription class="text-sm leading-6 text-ink-muted">
-                  Give the link a name. Access rules and routing stay editable
-                  in the workspace.
-                </DialogDescription>
-              </div>
-              <Field name="draft-name">
-                <FieldLabel>Link name</FieldLabel>
-                <Input
-                  bind:value={draftName}
-                  placeholder="Checkout Bandung"
-                  maxlength={48}
-                  autocomplete="off"
-                />
-                <FieldDescription>You can rename it later.</FieldDescription>
-              </Field>
-              <div
-                class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"
-              >
-                <DialogClose>Cancel</DialogClose>
-                <DialogClose
-                  data-variant="solid"
-                  value="create"
-                  disabled={!draftName.trim()}
-                >
-                  Create link
-                </DialogClose>
-              </div>
-            </DialogContent>
-          </Dialog>
-
-          <Button>
-            {#snippet render({ props })}
-              <a
-                {...props}
-                href="https://ui-sdk.dev/docs/svelte"
-                target="_blank"
-                rel="noreferrer"
-              >
-                UI SDK docs
-              </a>
-            {/snippet}
-          </Button>
-        </div>
-
-        <div class="flex flex-wrap gap-x-5 gap-y-2 text-xs text-ink-muted">
-          <span class="inline-flex items-center gap-1.5">
-            <span class="size-1.5 rounded-full bg-success" aria-hidden="true"
-            ></span>
-            npm run dev
-          </span>
-          <span class="inline-flex items-center gap-1.5">
-            <span class="size-1.5 rounded-full bg-brand" aria-hidden="true"
-            ></span>
-            npm run check
-          </span>
-          <span class="inline-flex items-center gap-1.5">
-            <span class="size-1.5 rounded-full bg-ink-muted" aria-hidden="true"
-            ></span>
-            npm run build
-          </span>
-        </div>
+        <span class="text-sm font-semibold tracking-tight text-ink">
+          QRIS Lookup
+        </span>
       </div>
 
-      <div id="workspace" class="scroll-mt-24">
-        <div
-          class="overflow-hidden rounded-3xl border border-line bg-panel shadow-xl shadow-black/5"
+      {#if phase === "ready"}
+        <span
+          class="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel/80 px-2.5 py-1 text-[11px] font-medium text-ink-muted backdrop-blur"
         >
-          <div
-            class="flex items-center justify-between gap-4 border-b border-line px-5 py-4 sm:px-6"
-          >
-            <div class="flex min-w-0 items-center gap-3">
-              <span
-                class="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand"
-              >
-                <svg
-                  class="size-4.5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
-                  <path
-                    d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"
-                  />
-                </svg>
-              </span>
-              <div class="min-w-0">
-                <p class="text-sm font-semibold tracking-tight text-ink">
-                  Link workspace
-                </p>
-                <p class="truncate text-xs text-ink-muted">
-                  Svelte runes + UI SDK components
-                </p>
-              </div>
-            </div>
-            <span
-              class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-1 text-xs font-medium text-ink-muted"
-            >
-              <span class="size-1.5 rounded-full bg-success" aria-hidden="true"
-              ></span>
-              {activeEnvironment.label}
-            </span>
-          </div>
+          <span class="size-1.5 rounded-full bg-success" aria-hidden="true"
+          ></span>
+          Verified ENC
+        </span>
+      {/if}
+    </header>
 
-          <div class="p-5 sm:p-6">
-            <Tabs defaultValue="details">
-              <TabsList aria-label="Link workspace">
-                <TabsTab value="details">Details</TabsTab>
-                <TabsTab value="access">Access</TabsTab>
-                <TabsTab value="preview">Preview</TabsTab>
-              </TabsList>
-
-              <TabsPanel value="details" class="flex flex-col gap-5 pt-5">
-                <Field name="link-name">
-                  <div class="flex items-center justify-between gap-2">
-                    <FieldLabel>Link name</FieldLabel>
-                    <span class="text-[11px] tabular-nums text-ink-muted">
-                      {linkName.length} / 48
-                    </span>
-                  </div>
-                  <InputGroup>
-                    <Input
-                      bind:value={linkName}
-                      placeholder="Checkout Jakarta"
-                      maxlength={48}
-                      autocomplete="off"
-                    />
-                    <InputClear aria-label="Clear link name">
-                      <svg
-                        class="size-4"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M18 6 6 18M6 6l12 12" />
-                      </svg>
-                    </InputClear>
-                  </InputGroup>
-                  <FieldDescription>
-                    URL slug:
-                    <code class="font-mono text-xs">/{slug}</code>
-                  </FieldDescription>
-                </Field>
-
-                <Field name="environment">
-                  <FieldLabel>Environment</FieldLabel>
-                  <Select items={environments} bind:value={environment}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {#each environments as option (option.value)}
-                        <SelectItem value={option.value}>
-                          <span class="flex flex-col">
-                            <span>{option.label}</span>
-                            <span class="text-xs text-ink-muted"
-                              >{option.hint}</span
-                            >
-                          </span>
-                          <SelectItemIndicator />
-                        </SelectItem>
-                      {/each}
-                    </SelectContent>
-                  </Select>
-                  <FieldDescription>
-                    Controls which routing table receives the link.
-                  </FieldDescription>
-                </Field>
-
-                <Field name="endpoint">
-                  <FieldLabel>Endpoint URL</FieldLabel>
-                  <Input
-                    type="url"
-                    bind:value={endpoint}
-                    placeholder="https://pay.example.com/qris"
-                    autocomplete="off"
-                    spellcheck="false"
-                  />
-                  <FieldDescription>
-                    {#if looksLikeUrl}
-                      Requests will be forwarded to this HTTPS endpoint.
-                    {:else}
-                      Enter a full URL starting with https://.
-                    {/if}
-                  </FieldDescription>
-                </Field>
-              </TabsPanel>
-
-              <TabsPanel value="access" class="flex flex-col gap-5 pt-5">
-                <Field
-                  class="flex-row items-center justify-between gap-4 rounded-2xl border border-line bg-canvas p-4"
-                >
-                  <div class="flex flex-col gap-1">
-                    <FieldLabel>Require ENC authorization</FieldLabel>
-                    <FieldDescription>
-                      Reject API calls without a valid signed Authorization
-                      header.
-                    </FieldDescription>
-                  </div>
-                  <Switch bind:checked={requireAuth}>
-                    <SwitchThumb />
-                  </Switch>
-                </Field>
-
-                <Field
-                  class="flex-row items-center justify-between gap-4 rounded-2xl border border-line bg-canvas p-4"
-                >
-                  <div class="flex flex-col gap-1">
-                    <FieldLabel>Auto-redirect after check-in</FieldLabel>
-                    <FieldDescription>
-                      Send the customer onward as soon as the check-in succeeds.
-                    </FieldDescription>
-                  </div>
-                  <Switch bind:checked={autoRedirect}>
-                    <SwitchThumb />
-                  </Switch>
-                </Field>
-
-                <div class="rounded-2xl border border-line bg-canvas p-4">
-                  <p class="text-sm font-medium text-ink">Request policy</p>
-                  <p class="mt-1 text-sm leading-6 text-ink-muted">
-                    {#if requireAuth}
-                      Each request must carry
-                      <code class="font-mono text-xs"
-                        >Authorization: ENC Key=…, Signature=…</code
-                      >
-                      before it is routed.
-                    {:else}
-                      Requests are routed without checking the
-                      <code class="font-mono text-xs">ENC</code> authorization
-                      header.
-                    {/if}
-                    {#if autoRedirect}
-                      Successful check-ins answer with a redirect.
-                    {:else}
-                      Successful check-ins return a JSON response.
-                    {/if}
-                  </p>
-                </div>
-              </TabsPanel>
-
-              <TabsPanel value="preview" class="flex flex-col gap-4 pt-5">
-                <div class="rounded-2xl border border-line bg-canvas p-4">
-                  <div class="flex items-center justify-between gap-3">
-                    <p
-                      class="text-[11px] font-semibold tracking-[0.14em] text-ink-muted uppercase"
-                    >
-                      Preview
-                    </p>
-                    <span
-                      class="rounded-full border px-2 py-0.5 text-[11px] font-medium {ready
-                        ? 'border-success/40 bg-panel text-ink'
-                        : 'border-line bg-panel text-ink-muted'}"
-                    >
-                      {ready ? "Ready" : "Needs details"}
-                    </span>
-                  </div>
-                  <p class="mt-3 truncate text-lg font-semibold tracking-tight">
-                    {trimmedName || "Untitled link"}
-                  </p>
-                  <p class="mt-1 truncate font-mono text-xs text-ink-muted">
-                    /{slug} · {activeEnvironment.label.toLowerCase()}
-                  </p>
-
-                  <dl class="mt-4 grid gap-2.5 border-t border-line pt-4 text-sm">
-                    <div class="flex items-start justify-between gap-4">
-                      <dt class="text-ink-muted">Endpoint</dt>
-                      <dd
-                        class="max-w-[65%] truncate text-right font-mono text-xs text-ink"
-                        title={endpoint}
-                      >
-                        {endpoint}
-                      </dd>
-                    </div>
-                    <div class="flex items-start justify-between gap-4">
-                      <dt class="text-ink-muted">ENC authorization</dt>
-                      <dd class="font-medium text-ink">
-                        {requireAuth ? "Required" : "Off"}
-                      </dd>
-                    </div>
-                    <div class="flex items-start justify-between gap-4">
-                      <dt class="text-ink-muted">After check-in</dt>
-                      <dd class="font-medium text-ink">
-                        {autoRedirect ? "Redirect" : "JSON response"}
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-2">
-                  <Button
-                    data-variant="solid"
-                    disabled={!ready}
-                    focusableWhenDisabled
-                    aria-describedby="save-hint"
-                    pendingAnnouncement="Saving link"
-                    onclick={saveLink}
-                  >
-                    Save link
-                  </Button>
-                  <Button onclick={resetLink}>Reset</Button>
-                  <p id="save-hint" class="text-xs text-ink-muted">
-                    {#if !ready}
-                      Add a name and an https:// endpoint to save.
-                    {:else if savedAt}
-                      Saved at {savedAt}.
-                    {:else}
-                      Ready to save.
-                    {/if}
-                  </p>
-                </div>
-              </TabsPanel>
-            </Tabs>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section
-      id="stack"
-      class="grid scroll-mt-24 gap-4 border-t border-line py-12 md:grid-cols-3"
+    <main
+      class="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-5 py-8 sm:px-6 sm:py-10"
     >
-      {#each features as feature (feature.tag)}
-        <article
-          class="flex flex-col gap-3 rounded-2xl border border-line bg-panel p-5"
+      {#if phase === "loading"}
+        <section
+          class="rounded-[30px] border border-line bg-panel p-6 shadow-xl shadow-black/5 sm:p-7"
+          aria-busy="true"
+          aria-live="polite"
+        >
+          <div class="flex items-center gap-3 text-sm font-medium text-ink-muted">
+            <span
+              class="size-4 animate-spin rounded-full border-2 border-line border-t-ink"
+              aria-hidden="true"
+            ></span>
+            Loading QRIS…
+          </div>
+          <div
+            class="mx-auto mt-6 aspect-square w-full max-w-[286px] animate-pulse rounded-3xl bg-panel-strong"
+          ></div>
+          <div class="mt-5 space-y-2.5">
+            <div class="h-4 w-2/3 animate-pulse rounded-full bg-panel-strong"></div>
+            <div class="h-4 w-1/2 animate-pulse rounded-full bg-panel-strong"></div>
+          </div>
+        </section>
+      {:else if phase === "error" && failure}
+        <section
+          class="rounded-[30px] border border-line bg-panel p-6 shadow-xl shadow-black/5 sm:p-8"
+          role="alert"
         >
           <span
-            class="w-fit rounded-full bg-brand-soft px-2.5 py-1 text-xs font-medium text-brand"
+            class="grid size-11 place-items-center rounded-2xl bg-panel-strong text-danger"
+            aria-hidden="true"
           >
-            {feature.tag}
+            <svg
+              class="size-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M12 8v4"></path>
+              <path d="M12 16h.01"></path>
+            </svg>
           </span>
-          <h2 class="text-base font-semibold tracking-tight text-ink">
-            {feature.title}
-          </h2>
-          <p class="text-sm leading-6 text-ink-muted">{feature.body}</p>
-          <code
-            class="mt-auto overflow-x-auto rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs text-ink"
-          >
-            {feature.code}
-          </code>
+          <h1 class="mt-4 text-xl font-semibold tracking-tight text-ink">
+            {failure.title}
+          </h1>
+          <p class="mt-2 text-sm leading-6 text-ink-muted">
+            {failure.message}
+          </p>
+          {#if failure.retry}
+            <div class="mt-6">
+              <Button
+                onclick={load}
+                pendingAnnouncement="Loading QRIS"
+                class="h-auto rounded-2xl px-5 py-3 text-sm font-semibold"
+              >
+                Try again
+              </Button>
+            </div>
+          {/if}
+        </section>
+      {:else if data}
+        <article
+          class="overflow-hidden rounded-[30px] border border-accent-line bg-panel shadow-2xl shadow-black/10"
+        >
+          <div class="h-1.5 w-full bg-accent"></div>
+          <div class="flex flex-col gap-5 p-5 sm:p-7">
+            <header class="flex items-start justify-between gap-4">
+              <div class="min-w-0">
+                <p
+                  class="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-muted"
+                >
+                  Merchant QRIS
+                </p>
+                <h1
+                  class="mt-1 truncate text-xl font-semibold tracking-tight text-ink sm:text-2xl"
+                >
+                  {data.result.merchant}
+                </h1>
+                <p class="mt-1 truncate text-sm text-ink-muted">
+                  {data.result.nama}
+                </p>
+              </div>
+              <span
+                class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold capitalize text-ink ring-1 ring-accent-line"
+              >
+                <span class="size-1.5 rounded-full bg-success" aria-hidden="true"
+                ></span>
+                {data.result.status}
+              </span>
+            </header>
+
+            <div class="rounded-3xl border border-line bg-white p-3.5 sm:p-4">
+              <img
+                src={data.result.url}
+                alt={imageAlt}
+                class="mx-auto block h-auto max-h-[340px] w-auto max-w-full rounded-2xl"
+                decoding="async"
+              />
+            </div>
+
+            <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div class="rounded-2xl border border-line bg-panel-strong/60 p-3.5">
+                <dt
+                  class="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted"
+                >
+                  NMID
+                </dt>
+                <dd
+                  class="mt-1 break-all font-mono text-sm font-medium text-ink"
+                >
+                  {data.result.nmid}
+                </dd>
+              </div>
+              <div class="rounded-2xl border border-line bg-panel-strong/60 p-3.5">
+                <dt
+                  class="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted"
+                >
+                  Reseller code
+                </dt>
+                <dd
+                  class="mt-1 break-all font-mono text-sm font-medium text-ink"
+                >
+                  {data.reseller_code}
+                </dd>
+              </div>
+            </dl>
+
+            <Button
+              class="h-auto w-full rounded-2xl py-3.5 text-sm font-semibold"
+            >
+              {#snippet render({ props })}
+                <a
+                  {...props}
+                  href={qrUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open QRIS image
+                </a>
+              {/snippet}
+            </Button>
+
+            <p class="text-center text-[11px] text-ink-muted">
+              Verified {data.date} UTC · accent from decryption key
+            </p>
+          </div>
         </article>
-      {/each}
-    </section>
-  </main>
-
-  <footer class="relative z-10 border-t border-line">
-    <div
-      class="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-8"
-    >
-      <p>Vite · Svelte 5 runes · Tailwind CSS v4 · UI SDK</p>
-      <p>
-        Edit <code class="font-mono text-xs">src/App.svelte</code> to change this
-        page.
-      </p>
-    </div>
-  </footer>
-
-  <ToastRegion toaster={toaster}>
-    <Toast>
-      <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-        <ToastTitle />
-        <ToastDescription />
-      </div>
-      <ToastClose aria-label="Dismiss notification" />
-    </Toast>
-  </ToastRegion>
+      {/if}
+    </main>
+  </div>
 </div>
