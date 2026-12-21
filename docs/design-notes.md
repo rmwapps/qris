@@ -51,11 +51,12 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
    must never reach the browser, and Node's `crypto` provides SHA3-512 that browser Web Crypto
    lacks. **Trap:** moving decryption into the SPA or an Edge runtime breaks the protocol or leaks
    secrets; never log the Authorization header, secrets, or payload.
-- **`X-Merchant-ID` is dynamic, not an env secret.** The function sends decrypted
-   `payload.idmember` as the upstream `X-Merchant-ID`, which is how the reseller code selects the
-   QRIS record; `X_API_EMAIL` and `X_API_KEY` remain Vercel secrets. **Why:** a static merchant ID
-   would ignore the authenticated request. **Trap:** treating `X-Merchant-ID` as a fixed env var
-   returns the wrong merchant or makes `idmember` unused.
+- **`X-Merchant-ID` defaults to decrypted `idmember`, with optional `X_MERCHANT_ID` override.**
+   The function sends the decrypted `payload.idmember` as upstream `X-Merchant-ID`, unless a
+   non-blank `X_MERCHANT_ID` env var is set, in which case the env value wins. **Why:** supports
+   per-reseller lookup by default and a fixed merchant credential without code changes;
+   `reseller_code` in the response stays the decrypted `idmember`. **Trap:** leaving
+   `X_MERCHANT_ID` set forces every request to that merchant; blank falls back to `idmember`.
 - **Theme color comes from the matched decryption key.** `ENC_DECRYPTION_KEYS` entries are
    `<6-hex><base64 brand secret>`; the first HMAC match supplies `theme.color`, which the SPA sets
    as inline `--accent` on `.qr-themed`; derived `--accent-soft` and `--accent-line` are declared

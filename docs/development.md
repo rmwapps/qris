@@ -48,9 +48,10 @@ Tailwind CSS 4.3.x, UI SDK 0.1.0-beta.26.
   `claim` waits `LIVE_WAIT_SEC` (300s) before exiting 1. `LIVE_TTL_MIN > 0` restores an idle expiry.
 - **Platform.** Windows with Git Bash: pass absolute paths to Bun as `E:/...` or `C:/...`, not
   `/e/...`. Browser checks run against the Vite dev server (help: `npm run dev -- --port 5183`).
-- **Vercel Function secrets.** `X_API_EMAIL`, `X_API_KEY`, and `ENC_DECRYPTION_KEYS` are
-  server-only; `X-Merchant-ID` comes from decrypted `payload.idmember`. Never log or return the
-  Authorization header, brand secrets, decrypted token, or upstream raw body.
+- **Vercel Function secrets.** `X_API_EMAIL`, `X_API_KEY`, `ENC_DECRYPTION_KEYS`, and optional
+  `X_MERCHANT_ID` are server-only; upstream `X-Merchant-ID` is `X_MERCHANT_ID` when non-blank,
+  otherwise decrypted `payload.idmember`. Never log or return the Authorization header, brand
+  secrets, decrypted token, or upstream raw body.
 
 ## Workflow
 

@@ -150,8 +150,10 @@ export default {
 
     let result: QrisResult;
     try {
-      // X-Merchant-ID is the reseller code extracted from the ENC payload.
-      result = await lookupQris(authorized.payload.idmember, email, apiKey);
+      // Optional fixed X-Merchant-ID; otherwise use the decrypted reseller code.
+      const merchantId =
+        process.env.X_MERCHANT_ID?.trim() || authorized.payload.idmember;
+      result = await lookupQris(merchantId, email, apiKey);
     } catch {
       return jsonResponse(502, { error: "qr lookup failed" });
     }

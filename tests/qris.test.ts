@@ -100,6 +100,7 @@ const savedEnv = {
   email: process.env.X_API_EMAIL,
   key: process.env.X_API_KEY,
   secrets: process.env.ENC_DECRYPTION_KEYS,
+  merchantId: process.env.X_MERCHANT_ID,
 };
 const originalFetch = globalThis.fetch;
 
@@ -121,6 +122,7 @@ function setConfiguredEnv(): void {
   process.env.X_API_EMAIL = "test@example.com";
   process.env.X_API_KEY = "test-api-key";
   process.env.ENC_DECRYPTION_KEYS = configuredSecrets;
+  delete process.env.X_MERCHANT_ID;
 }
 
 function mockUpstream(makeResponse: () => Response | Promise<Response>): void {
@@ -151,6 +153,7 @@ afterEach(() => {
   restoreEnv("X_API_EMAIL", savedEnv.email);
   restoreEnv("X_API_KEY", savedEnv.key);
   restoreEnv("ENC_DECRYPTION_KEYS", savedEnv.secrets);
+  restoreEnv("X_MERCHANT_ID", savedEnv.merchantId);
   globalThis.fetch = originalFetch;
   fetchCalls = [];
 });
@@ -294,6 +297,25 @@ describe("GET /api/qris", () => {
     });
     expect(JSON.stringify(body)).not.toContain(payload.token);
     expect(JSON.stringify(body)).not.toContain("must not leak");
+  });
+
+  test("uses X_MERCHANT_ID override for upstream while returning decrypted reseller code", async () => {
+    setConfiguredEnv();
+    process.env.X_MERCHANT_ID = "MERCHANT-FIXED";
+    mockUpstream(() => Response.json(sampleUpstream));
+    const payload = freshPayload("AGEN-02");
+    const request = new Request("https://qris.example/api/qris", {
+      headers: {
+        Authorization: authHeader(rawKeyB, signPayload(payload)),
+      },
+    });
+
+    const response = await qrisHandler.fetch(request);
+    expect(response.status).toBe(200);
+    expect(fetchCalls).toHaveLength(1);
+    expect(fetchCalls[0].headers.get("x-merchant-id")).toBe("MERCHANT-FIXED");
+    const body = await response.json();
+    expect(body.reseller_code).toBe("AGEN-02");
   });
 
   test("refuses missing or invalid authorization without calling upstream", async () => {
