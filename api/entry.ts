@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { injectAuthorizationHtml } from "../server/entry.ts";
+import { injectAuthorizationHtml } from "../server/entry.js";
 
 export default {
   async fetch(request: Request): Promise<Response> {

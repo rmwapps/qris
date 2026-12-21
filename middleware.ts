@@ -1,5 +1,6 @@
 export const config = {
   matcher: "/",
+  runtime: "nodejs",
 };
 
 // Vercel Routing Middleware runs before static files, so this rewrite is

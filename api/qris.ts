@@ -3,7 +3,7 @@ import {
   ConfigError,
   decryptAuthorization,
   parseConfiguredSecrets,
-} from "../server/enc-auth.ts";
+} from "../server/enc-auth.js";
 
 const UPSTREAM_URL =
   "https://portalmitra.akunqu.com/api/plugins/qris/corporate?user=APPS0119";

@@ -52,11 +52,14 @@ Tailwind CSS 4.3.x, UI SDK 0.1.0-beta.26.
   `X_MERCHANT_ID` are server-only; upstream `X-Merchant-ID` is `X_MERCHANT_ID` when non-blank,
   otherwise decrypted `payload.idmember`. Never log or return the Authorization header, brand
   secrets, decrypted token, or upstream raw body.
-- **Entry handshake.** `middleware.ts` rewrites `/` to `api/entry.ts` before static files;
-  `api/entry.ts` injects the request `Authorization` into the `__DAILY_CHECKIN_AUTH__` meta
-  placeholder (HTML-escaped) with `Cache-Control: no-store`. `npm run dev`/`npm run preview` do
-  not run middleware/functions, so they show the missing-auth debug card; use `npx vercel dev` or a
-  deployment for the handshake.
+ - **Entry handshake.** `middleware.ts` rewrites `/` to `api/entry.ts` before static files;
+   `api/entry.ts` injects the request `Authorization` into the `__DAILY_CHECKIN_AUTH__` meta
+   placeholder (HTML-escaped) with `Cache-Control: no-store`. `npm run dev`/`npm run preview` do
+   not run middleware/functions, so they show the missing-auth debug card; use `npx vercel dev` or a
+   deployment for the handshake.
+ - **Vercel Node imports.** Relative imports inside `api/*.ts` must use the compiled `.js`
+   extension (`../server/entry.js`), because `@vercel/node` emits native Node ESM per file.
+   `.ts` specifiers work in Bun/tsc but crash the deployed function before its handler.
 
 ## Workflow
 

@@ -57,7 +57,13 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
    per-reseller lookup by default and a fixed merchant credential without code changes;
    `reseller_code` in the response stays the decrypted `idmember`. **Trap:** leaving
    `X_MERCHANT_ID` set forces every request to that merchant; blank falls back to `idmember`.
-- **Theme color comes from the matched decryption key.** `ENC_DECRYPTION_KEYS` entries are
+ - **Vercel Node Functions keep `.js` specifiers for relative imports.** `api/entry.ts` imports
+   `../server/entry.js` and `api/qris.ts` imports `../server/enc-auth.js` even though sources are
+   `.ts`. **Why:** `@vercel/node` compiles each file separately as native Node ESM; `.ts`
+   specifiers resolve under Bun/tsc but fail at module load in production with
+   `FUNCTION_INVOCATION_FAILED` before the handler runs. **Trap:** local `bun test` and `npm run
+   check` cannot catch this; verify with `vercel build` / actual deployment.
+ - **Theme color comes from the matched decryption key.** `ENC_DECRYPTION_KEYS` entries are
    `<6-hex><base64 brand secret>`; the first HMAC match supplies `theme.color`, which the SPA sets
    as inline `--accent` on `.qr-themed`; derived `--accent-soft` and `--accent-line` are declared
    on that same element. **Why:** one deployment serves multiple brands/resellers and the card
