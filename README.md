@@ -87,6 +87,7 @@ gate also runs the Epimetheus loop tests.
 - No CORS headers are sent; call `/api/qris` same-origin or server-to-server, or add an explicit
   allowlist before exposing it cross-origin.
 - No state, database, or cross-request cache; upstream timeout is 8 seconds.
-- The timestamp in the ENC payload is interpreted as UTC and must be within 300 seconds.
+- The timestamp in the ENC payload is interpreted as Asia/Jakarta local time (WIB, UTC+7) and must
+  be within 300 seconds.
 - `npm run dev` / `npm run preview` serve the static shell only; root middleware and `/api/entry`
   run on Vercel or `npx vercel dev`.

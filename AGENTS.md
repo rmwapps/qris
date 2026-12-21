@@ -175,8 +175,9 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
   guaranteed); UI SDK focus/control tokens keep the accessible defaults.
 - **ENC entry point.** `api/qris.ts` decrypts the `Authorization: ENC ...` header exactly per
   `enc-authorization-decryption.md`: verify HMAC-SHA3-512 before AES-256-CBC, RSA-OAEP SHA-1,
-  enforce the 300-second UTC timestamp window, never log or return the header, secrets, decrypted
-  token, or raw upstream body. Send `X_MERCHANT_ID` when non-blank as upstream `X-Merchant-ID`,
+  enforce the 300-second Asia/Jakarta (WIB, UTC+7) timestamp window, never log or return the
+  header, secrets, decrypted token, or raw upstream body. Send `X_MERCHANT_ID` when non-blank as
+  upstream `X-Merchant-ID`,
   otherwise the decrypted `payload.idmember`; `X_API_EMAIL`, `X_API_KEY`, `ENC_DECRYPTION_KEYS`,
   and optional `X_MERCHANT_ID` are server-only Vercel secrets
   (`ENC_DECRYPTION_KEYS` is comma-separated `<6-hex-color><strict-base64-secret>`; first HMAC

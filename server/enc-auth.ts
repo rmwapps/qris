@@ -12,6 +12,7 @@ const IV_BYTES = 16;
 const HMAC_BYTES = 64;
 const AES_KEY_BYTES = 32;
 const MAX_AUTH_AGE_SECONDS = 300;
+const AUTH_LOCAL_OFFSET = "+07:00";
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
 export class ConfigError extends Error {
@@ -185,13 +186,15 @@ function validatePayload(value: unknown): AuthorizedPayload {
 }
 
 function isFresh(date: string, now: Date): boolean {
-  const timestamp = Date.parse(`${date.replace(" ", "T")}Z`);
+  // Parent handshakes stamp payload.date in Asia/Jakarta local time (WIB, UTC+7).
+  // Vercel runs in UTC, so parse with the explicit offset instead of local time.
+  const timestamp = Date.parse(
+    `${date.replace(" ", "T")}${AUTH_LOCAL_OFFSET}`,
+  );
   if (Number.isNaN(timestamp)) {
     return false;
   }
-  return (
-    Math.abs(now.getTime() - timestamp) <= MAX_AUTH_AGE_SECONDS * 1000
-  );
+  return Math.abs(now.getTime() - timestamp) <= MAX_AUTH_AGE_SECONDS * 1000;
 }
 
 export function decryptAuthorization(

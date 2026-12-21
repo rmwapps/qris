@@ -44,15 +44,18 @@ function makeSecretBlob(rawKey: Buffer, pem: string): string {
   return Buffer.concat([iv, mac, ciphertext]).toString("base64");
 }
 
-function utcStamp(date: Date): string {
-  return date.toISOString().slice(0, 19).replace("T", " ");
+function wibStamp(date: Date): string {
+  return new Date(date.getTime() + 7 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 19)
+    .replace("T", " ");
 }
 
 function freshPayload(idmember = "AGEN-02") {
   return {
     idmember,
     token: "tok-fixture-secret",
-    date: utcStamp(new Date()),
+    date: wibStamp(new Date()),
   };
 }
 
@@ -179,7 +182,7 @@ describe("ENC authorization", () => {
     const payload = {
       idmember: "AGEN-01",
       token: "tok-secret",
-      date: utcStamp(now),
+      date: wibStamp(now),
     };
     const header = authHeader(rawKeyA, signPayload(payload), {
       signatureFirst: true,
@@ -195,11 +198,37 @@ describe("ENC authorization", () => {
     const payload = {
       idmember: "AGEN-02",
       token: "tok-secret",
-      date: utcStamp(now),
+      date: wibStamp(now),
     };
     const header = authHeader(rawKeyB, signPayload(payload));
     const result = decryptAuthorization(header, parseConfiguredSecrets(configuredSecrets), now);
     expect(result.color).toBe("#272d3e");
+  });
+
+  test("parses payload date as Asia/Jakarta local time (UTC+7)", () => {
+    const now = new Date("2026-12-21T10:00:00Z");
+    const secrets = parseConfiguredSecrets(configuredSecrets);
+    const payload = {
+      idmember: "AGEN-01",
+      token: "tok-secret",
+      date: "2026-12-21 17:00:00",
+    };
+    expect(
+      decryptAuthorization(
+        authHeader(rawKeyA, signPayload(payload)),
+        secrets,
+        now,
+      ).color,
+    ).toBe("#036d99");
+
+    const utcLookalike = { ...payload, date: "2026-12-21 10:00:00" };
+    expect(() =>
+      decryptAuthorization(
+        authHeader(rawKeyA, signPayload(utcLookalike)),
+        secrets,
+        now,
+      ),
+    ).toThrow(AuthError);
   });
 
   test("rejects malformed, tampered, stale and incomplete authorization", () => {
@@ -207,7 +236,7 @@ describe("ENC authorization", () => {
     const basePayload = {
       idmember: "AGEN-01",
       token: "tok-secret",
-      date: utcStamp(now),
+      date: wibStamp(now),
     };
     const secrets = parseConfiguredSecrets(configuredSecrets);
     const validSignature = signPayload(basePayload);
@@ -235,7 +264,7 @@ describe("ENC authorization", () => {
 
     const stale = {
       ...basePayload,
-      date: utcStamp(new Date(now.getTime() - 301_000)),
+      date: wibStamp(new Date(now.getTime() - 301_000)),
     };
     expect(() =>
       decryptAuthorization(

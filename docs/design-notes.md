@@ -49,8 +49,12 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
    `server/enc-auth.ts`, which verifies HMAC-SHA3-512 before AES-256-CBC/RSA-OAEP-SHA1 decryption
    and enforces the 300-second timestamp window. **Why:** brand secrets and the decrypted token
    must never reach the browser, and Node's `crypto` provides SHA3-512 that browser Web Crypto
-   lacks. **Trap:** moving decryption into the SPA or an Edge runtime breaks the protocol or leaks
-   secrets; never log the Authorization header, secrets, or payload.
+  lacks. **Trap:** moving decryption into the SPA or an Edge runtime breaks the protocol or leaks
+  secrets; never log the Authorization header, secrets, or payload.
+- **ENC payload date is Asia/Jakarta local time (UTC+7), not UTC.** The parent handshake stamps
+  `date` as `Y-m-d H:i:s` local time; `daily_checkin` compares it against server local time, while
+  Vercel functions run UTC. `isFresh` parses the date with an explicit `+07:00` offset. **Trap:**
+  parsing it as UTC makes every fresh header look seven hours stale (`stale_authorization`).
 - **`X-Merchant-ID` defaults to decrypted `idmember`, with optional `X_MERCHANT_ID` override.**
    The function sends the decrypted `payload.idmember` as upstream `X-Merchant-ID`, unless a
    non-blank `X_MERCHANT_ID` env var is set, in which case the env value wins. **Why:** supports
