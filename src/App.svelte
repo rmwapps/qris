@@ -435,7 +435,6 @@
                 decoding="async"
                 fetchpriority="high"
               />
-              <div class="qr-stub">Scan untuk bayar</div>
             </div>
           </div>
 

@@ -70,12 +70,14 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
    check` cannot catch this; verify with `vercel build` / actual deployment.
  - **The interface keeps Hallmark's Dose structure with a key-driven palette.** Schibsted Grotesk
   display, Instrument Sans body, DM Mono for codes and time, and a large QR label on a tinted
-  tray; no page header, cool neutral surfaces, and the matched `theme.color` drives the page
-  tint, tray, heading, status stamp, and primary action. **Why:** the earlier warm paper and
-  green read as a fixed Dose skin instead of the applied ENC key theme, and a header plus a wide
-  container made the QR small. **Trap:** surface colors, focus rings and text stay token-backed;
-  the dynamic key accent is applied through `--key-accent` and an ink chosen for contrast, never
-  as body text; keep the QR label large and dominant.
+  tray whose frame follows the image's natural aspect ratio (no fixed square or letterbox); no
+  page header, cool neutral surfaces, and the matched `theme.color` drives the page tint, tray,
+  heading, status stamp, and primary action. **Why:** the earlier warm paper and green read as a
+  fixed Dose skin instead of the applied ENC key theme, and a header plus a wide container made
+  the QR small; the upstream QRIS poster is portrait (1400x1972), so a square frame wasted space.
+  **Trap:** surface colors, focus rings and text stay token-backed; the dynamic key accent is
+  applied through `--key-accent` and an ink chosen for contrast, never as body text; keep the QR
+  label large and dominant without forcing a square aspect ratio.
 - **Theme color comes from the matched decryption key.** `ENC_DECRYPTION_KEYS` entries are
    `<6-hex><base64 brand secret>`; the first HMAC match supplies `theme.color`, which the SPA sets
    as inline `--key-accent` on `.qr-themed`; derived `--accent`, `--accent-deep`, and

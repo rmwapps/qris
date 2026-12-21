@@ -167,7 +167,7 @@ button, input, select, textarea { font: inherit; }
   max-width: var(--container);
   min-height: 100dvh;
   margin-inline: auto;
-  padding: var(--space-lg) var(--gutter);
+  padding: var(--space-md) var(--gutter);
 }
 .app-main {
   display: flex;
@@ -236,7 +236,7 @@ button, input, select, textarea { font: inherit; }
   align-items: center;
   justify-content: center;
   min-width: 0;
-  padding: var(--space-sm);
+  padding: var(--space-xs);
 }
 .qr-stage::before {
   content: "";
@@ -264,9 +264,9 @@ button, input, select, textarea { font: inherit; }
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 540px;
+  max-width: 520px;
   margin-inline: auto;
-  padding: var(--space-xs) var(--space-xs) 0;
+  padding: var(--space-2xs);
   border-radius: var(--radius-card);
   background: var(--label-bg);
   color: var(--color-label-ink);
@@ -275,22 +275,8 @@ button, input, select, textarea { font: inherit; }
 .qr-image {
   width: 100%;
   height: auto;
-  aspect-ratio: 1;
-  object-fit: contain;
   border-radius: var(--radius-input);
   background: var(--color-label);
-}
-.qr-stub {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: var(--space-xs);
-  padding-block: var(--space-xs);
-  border-top: 1px dashed var(--color-label-rule);
-  color: var(--color-label-muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  line-height: 1;
 }
 
 .sheet-details {
@@ -470,7 +456,7 @@ button, input, select, textarea { font: inherit; }
   .qr-stage { padding: var(--space-2xs); }
   .qr-label {
     max-width: none;
-    padding: var(--space-2xs) var(--space-2xs) 0;
+    padding: var(--space-2xs);
   }
   .sheet-actions { width: 100%; }
   .dose-button { width: 100%; }
