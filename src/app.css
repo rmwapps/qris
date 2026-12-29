@@ -203,6 +203,7 @@ button, input, select, textarea { font: inherit; }
   font-size: var(--text-hero);
   line-height: 1.02;
 }
+.loading-title { font-size: var(--text-title); }
 .owner-name {
   margin-top: var(--space-xs);
   color: var(--neutral-ink-2);
@@ -257,6 +258,14 @@ button, input, select, textarea { font: inherit; }
   height: auto;
   border-radius: var(--qr-image-radius);
   background: var(--color-label);
+}
+.qr-image--pending {
+  position: absolute;
+  inset: var(--qr-frame-padding);
+  width: calc(100% - 2 * var(--qr-frame-padding));
+  height: calc(100% - 2 * var(--qr-frame-padding));
+  object-fit: contain;
+  opacity: 0;
 }
 
 .sheet-details {
@@ -397,26 +406,6 @@ button, input, select, textarea { font: inherit; }
   font-size: var(--text-sm);
   line-height: 1.6;
 }
-.loading-body {
-  display: grid;
-  gap: var(--space-sm);
-  margin-top: var(--space-lg);
-}
-.loading-image {
-  width: 100%;
-  max-width: 280px;
-  aspect-ratio: 1;
-  border-radius: var(--radius-input);
-  background: var(--color-label-soft);
-}
-.loading-line {
-  width: 100%;
-  max-width: 220px;
-  height: 12px;
-  border-radius: var(--radius-pill);
-  background: var(--color-label-soft);
-}
-.loading-line--short { max-width: 140px; }
 
 @media (max-width: 820px) {
   .app-frame { padding-block: var(--space-md) var(--space-xl); }

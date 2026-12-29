@@ -179,7 +179,9 @@ Take the `ponytail` skill's ladder before writing code; read every place the cha
   image's natural aspect ratio (no fixed square crop or letterbox), and tray/label/image radii
   must stay concentric (`--qr-label-radius` subtracts tray padding, `--qr-image-radius` subtracts
   frame padding); keep focus rings on `--color-focus` and never put the dynamic accent on body
-  text.
+  text. The loading state and a still-pending remote QR image show the compressed
+  `public/qris-placeholder.webp` (832×1171) placeholder in the same QR label, sized by its natural
+  aspect ratio so the frame never collapses thin.
 - **ENC entry point.** `api/qris.ts` decrypts the `Authorization: ENC ...` header exactly per
   `enc-authorization-decryption.md`: verify HMAC-SHA3-512 before AES-256-CBC, RSA-OAEP SHA-1,
   enforce the 300-second Asia/Jakarta (WIB, UTC+7) timestamp window, never log or return the

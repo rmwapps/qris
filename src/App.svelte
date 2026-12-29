@@ -35,6 +35,7 @@
 
   let phase = $state<"loading" | "ready" | "error">("loading");
   let data = $state<QrisView | null>(null);
+  let qrImageLoaded = $state(false);
   let failure = $state<LoadFailure | null>(null);
   let controller: AbortController | null = null;
   let devMetaOpen = $state(false);
@@ -338,6 +339,7 @@
     phase = "loading";
     failure = null;
     data = null;
+    qrImageLoaded = false;
 
     const inspected = inspectAuthMeta();
     const authorization = inspected.authorization;
@@ -510,14 +512,24 @@
   <div class="app-frame">
     <main class="app-main">
       {#if phase === "loading"}
-        <section class="note-sheet" aria-busy="true" aria-live="polite">
-          <h1 class="note-title gesture-target">Menyiapkan QRIS Anda</h1>
-          <div class="loading-body" aria-hidden="true">
-            <div class="loading-image"></div>
-            <div class="loading-line"></div>
-            <div class="loading-line loading-line--short"></div>
+        <article class="qr-sheet" aria-busy="true" aria-live="polite">
+          <div class="sheet-head">
+            <h1 class="merchant-name loading-title gesture-target">Menyiapkan QRIS Anda</h1>
           </div>
-        </section>
+          <div class="qr-stage">
+            <div class="qr-label">
+              <img
+                src="/qris-placeholder.webp"
+                alt=""
+                class="qr-image"
+                width="832"
+                height="1171"
+                decoding="async"
+                fetchpriority="high"
+              />
+            </div>
+          </div>
+        </article>
       {:else if phase === "error" && failure}
         <section class="note-sheet" role="alert">
           <h1 class="note-title gesture-target">{failure.title}</h1>
@@ -561,12 +573,27 @@
 
           <div class="qr-stage">
             <div class="qr-label">
+              {#if !qrImageLoaded}
+                <img
+                  src="/qris-placeholder.webp"
+                  alt=""
+                  class="qr-image"
+                  width="832"
+                  height="1171"
+                  decoding="async"
+                  fetchpriority="high"
+                />
+              {/if}
               <img
                 src={data.result.url}
                 alt={imageAlt}
-                class="qr-image"
+                class={{
+                  "qr-image": true,
+                  "qr-image--pending": !qrImageLoaded,
+                }}
                 decoding="async"
                 fetchpriority="high"
+                onload={() => (qrImageLoaded = true)}
               />
             </div>
           </div>

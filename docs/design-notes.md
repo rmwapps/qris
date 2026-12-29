@@ -80,6 +80,13 @@ Each entry names the decision, the reason it exists, and the trap it prevents:
   label large and dominant without forcing a square aspect ratio, and keep the tray, label, and
   image radii concentric via `--qr-label-radius` / `--qr-image-radius` (each subtracts the inner
   padding), otherwise corners do not line up.
+- **Loading shows the compressed placeholder poster in the QR label.** `public/qris-placeholder.webp`
+  (832×1171 WebP, ~50 KB from the 424 KB source PNG) fills the `.qr-label` frame during the
+  initial load and stays behind the remote QR image until it fires `load`; the natural portrait
+  ratio keeps the frame from collapsing to a thin strip. **Why:** the frame hugs the image's
+  natural aspect ratio, so an image with no loaded intrinsic size gives the frame zero height.
+  **Trap:** keep the placeholder in normal flow with explicit `width`/`height` (or the pending
+  overlay class) rather than a fixed square; remove it once the real image loads.
 - **Theme color comes from the matched decryption key.** Numbered `ENC_DECRYPTION_KEY_<n>` vars
    each hold one `<6-hex><base64 brand secret>`; keys are sorted numerically and the first HMAC
    match supplies `theme.color`, which the SPA sets
