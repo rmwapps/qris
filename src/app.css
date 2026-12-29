@@ -366,6 +366,7 @@ button, input, select, textarea { font: inherit; }
   font-size: var(--text-md);
   line-height: 1.55;
 }
+.qr-sheet .note-copy { color: var(--neutral-ink-2); }
 .note-actions { margin-top: var(--space-lg); }
 .developer-meta {
   margin-top: var(--space-lg);

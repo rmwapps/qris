@@ -531,21 +531,28 @@
           </div>
         </article>
       {:else if phase === "error" && failure}
-        <section class="note-sheet" role="alert">
-          <h1 class="note-title gesture-target">{failure.title}</h1>
-          <p class="note-copy">{failure.message}</p>
-          {#if failure.action === "retry"}
-            <div class="note-actions">
-              <Button
-                onclick={load}
-                pendingAnnouncement="Menyiapkan QRIS Anda"
-                class="dose-button"
-              >
-                Coba lagi
-              </Button>
+        {#if failure.action === "register"}
+          <section class="qr-sheet" role="alert">
+            <div class="sheet-head">
+              <h1 class="merchant-name loading-title gesture-target">
+                {failure.title}
+              </h1>
+              <p class="note-copy">{failure.message}</p>
             </div>
-          {:else if failure.action === "register"}
-            <div class="note-actions">
+            <div class="qr-stage" aria-hidden="true">
+              <div class="qr-label">
+                <img
+                  src="/qris-placeholder.webp"
+                  alt=""
+                  class="qr-image"
+                  width="832"
+                  height="1171"
+                  decoding="async"
+                  fetchpriority="high"
+                />
+              </div>
+            </div>
+            <div class="sheet-actions">
               <Button class="dose-button">
                 {#snippet render({ props })}
                   <a
@@ -560,8 +567,24 @@
                 {/snippet}
               </Button>
             </div>
-          {/if}
-        </section>
+          </section>
+        {:else}
+          <section class="note-sheet" role="alert">
+            <h1 class="note-title gesture-target">{failure.title}</h1>
+            <p class="note-copy">{failure.message}</p>
+            {#if failure.action === "retry"}
+              <div class="note-actions">
+                <Button
+                  onclick={load}
+                  pendingAnnouncement="Menyiapkan QRIS Anda"
+                  class="dose-button"
+                >
+                  Coba lagi
+                </Button>
+              </div>
+            {/if}
+          </section>
+        {/if}
       {:else if data}
         <article class="qr-sheet" aria-labelledby="merchant-name">
           <div class="sheet-head">

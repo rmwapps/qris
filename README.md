@@ -57,7 +57,8 @@ inspect why.
 ## Registration
 
 Missing authorization, a `401`, or an upstream lookup `502` from `/api/qris` is treated as an
-unregistered account. The screen shows "Belum terdaftar" with a **Daftar QRIS** button that opens
+unregistered account. The screen shows "Belum terdaftar" beside the placeholder QR poster with a
+**Daftar QRIS** button that opens
 `https://portalmitra.akunqu.com/api/qris-pendaftaran/c9411d6beac6b676955c6e92f25405840afe/?newbrowser=ok`
 in a new tab. The actual failure reason stays in the hidden developer metadata panel.
 
