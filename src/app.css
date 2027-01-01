@@ -294,6 +294,24 @@ button, input, select, textarea { font: inherit; }
   line-height: 1.5;
   overflow-wrap: break-word;
 }
+.detail-row--fees {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2xs);
+}
+.fee-list {
+  display: grid;
+  gap: var(--space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fee-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2xs) var(--space-sm);
+}
+.fee-list span:last-child { font-weight: 500; }
 
 .dose-button {
   display: inline-flex;

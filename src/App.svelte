@@ -626,6 +626,16 @@
               <dt>NMID</dt>
               <dd>{data.result.nmid}</dd>
             </div>
+            <div class="detail-row detail-row--fees">
+              <dt>Biaya QRIS</dt>
+              <dd>
+                <ul class="fee-list">
+                  <li><span>Rp0 – Rp99.000</span><span>0% (Gratis)</span></li>
+                  <li><span>Rp100.000 – Rp499.000</span><span>0,3%</span></li>
+                  <li><span>Rp500.000 ke atas</span><span>0,7%</span></li>
+                </ul>
+              </dd>
+            </div>
           </dl>
 
           <div class="sheet-actions">
